@@ -1,0 +1,273 @@
+{% extends 'customer/base.html' %}
+{% load static %}
+
+{% block head %}
+<style>
+    #map {
+        height: 85vh;
+        width: 100%;
+        border-radius: 8px;
+    }
+    .tracking-header {
+        background-color: white;
+        padding: 15px;
+        border-radius: 8px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        margin-bottom: 15px;
+    }
+    .tracking-status {
+        font-size: 1.1rem;
+    }
+    #status-message {
+        padding: 10px;
+        margin-top: 10px;
+        border-radius: 4px;
+        background-color: #f8f9fa;
+    }
+    @media (max-width: 768px) {
+        #map {
+            height: 70vh;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block main %}
+<div class="container mt-3 mb-4">
+    <div class="tracking-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <h4 class="mb-0">Live Tracking</h4>
+            <a href="{% url 'customer:job' job.id %}" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-arrow-left"></i> Back to Job
+            </a>
+        </div>
+        <div class="tracking-status mt-2">
+            <span class="badge {% if job.status == 'PIC' %}bg-warning{% elif job.status == 'DEL' %}bg-primary{% else %}bg-info{% endif %} mb-2">
+                {{ job.get_status_display }}
+            </span>
+            <span class="ms-2">{{ job.name }}</span>
+        </div>
+        <div id="status-message" class="d-none"></div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div id="map"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Load required scripts -->
+<script src="{% static 'js/retry-service.js' %}"></script>
+<script src="{% static 'js/offline-manager.js' %}"></script>
+
+<!-- Load Google Maps API -->
+<script src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_MAP_API_KEY }}&callback=initMap&v=weekly" defer></script>
+
+<script>
+    let map;
+    let courierMarker;
+    let directionsRenderer;
+    let infoWindow;
+    let pollingInterval;
+    const jobId = "{{ job.id }}";
+    const pickupLat = {{ job.pickup_lat }};
+    const pickupLng = {{ job.pickup_lng }};
+    const deliveryLat = {{ job.delivery_lat }};
+    const deliveryLng = {{ job.delivery_lng }};
+
+    function initMap() {
+        try {
+            // Initialize map
+            map = new google.maps.Map(document.getElementById("map"), {
+                center: { lat: pickupLat, lng: pickupLng },
+                zoom: 13,
+                mapTypeControl: false,
+                fullscreenControl: true
+            });
+
+            // Setup directions
+            directionsRenderer = new google.maps.DirectionsRenderer({
+                suppressMarkers: true,
+                polylineOptions: {
+                    strokeColor: '#4285F4',
+                    strokeWeight: 5,
+                    strokeOpacity: 0.7
+                }
+            });
+            directionsRenderer.setMap(map);
+
+            const directionsService = new google.maps.DirectionsService();
+            directionsService.route({
+                origin: { lat: pickupLat, lng: pickupLng },
+                destination: { lat: deliveryLat, lng: deliveryLng },
+                travelMode: google.maps.TravelMode.DRIVING
+            }, (response, status) => {
+                if (status === 'OK') {
+                    directionsRenderer.setDirections(response);
+
+                    // Add pickup marker
+                    new google.maps.Marker({
+                        position: { lat: pickupLat, lng: pickupLng },
+                        map: map,
+                        title: "Pickup Location",
+                        icon: {
+                            url: "{% static 'images/start.png' %}",
+                            scaledSize: new google.maps.Size(32, 32)
+                        }
+                    });
+
+                    // Add delivery marker
+                    new google.maps.Marker({
+                        position: { lat: deliveryLat, lng: deliveryLng },
+                        map: map,
+                        title: "Delivery Location",
+                        icon: {
+                            url: "{% static 'images/end.png' %}",
+                            scaledSize: new google.maps.Size(32, 32)
+                        }
+                    });
+
+                    // Start polling for courier location
+                    startLocationPolling();
+                } else {
+                    showError("Failed to load directions: " + status);
+                }
+            });
+        } catch (error) {
+            showError("Error initializing map: " + error.message);
+        }
+    }
+
+    function startLocationPolling() {
+        // Clear any existing interval
+        if (pollingInterval) {
+            clearInterval(pollingInterval);
+        }
+
+        // Initial fetch
+        fetchCourierLocation();
+
+        // Set up polling interval (every 5 seconds)
+        pollingInterval = setInterval(fetchCourierLocation, 5000);
+    }
+
+    function fetchCourierLocation() {
+        if (!window.RetryService) {
+            console.error('RetryService not available');
+            return;
+        }
+
+        window.RetryService.fetchWithRetry(`/api/job/courier_location/${jobId}/`, {
+            method: 'GET',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            retry: {
+                maxAttempts: 3,
+                onRetry: ({attempt}) => console.log(`Retry ${attempt} for location update`)
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log("Location data received:", data);
+
+            if (data.status === 'success' && data.latitude !== null && data.longitude !== null) {
+                const lat = Number(data.latitude);
+                const lng = Number(data.longitude);
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    updateCourierMarker(lat, lng);
+                    updateStatus("Online", "success");
+                    updateLastSeen(data.last_updated);
+                } else {
+                    throw new Error("Invalid coordinates received");
+                }
+            } else if (data.status === 'not_assigned') {
+                updateStatus("Waiting for courier assignment", "warning");
+            } else if (data.status === 'not_found') {
+                updateStatus("Courier location not available", "warning");
+            } else if (data.status === 'error') {
+                throw new Error(data.message || "Unknown error");
+            } else {
+                throw new Error("Invalid response format");
+            }
+        })
+        .catch(error => {
+            console.error("Error tracking courier:", error);
+            if (error.message.includes('401') || error.message.includes('403')) {
+                updateStatus("Please sign in to track the courier", "danger");
+            } else if (error.message.includes('404')) {
+                updateStatus("Job not found", "danger");
+            } else {
+                updateStatus("Error tracking courier location: " + error.message, "danger");
+            }
+        });
+    }
+
+    function updateCourierMarker(lat, lng) {
+        const position = { lat: parseFloat(lat), lng: parseFloat(lng) };
+
+        if (!courierMarker) {
+            courierMarker = new google.maps.Marker({
+                position: position,
+                map: map,
+                title: "Courier",
+                icon: {
+                    url: "{% static 'images/courier.png' %}",
+                    scaledSize: new google.maps.Size(40, 40)
+                },
+                animation: google.maps.Animation.DROP
+            });
+        } else {
+            courierMarker.setPosition(position);
+        }
+
+        // Center map on courier with animation
+        map.panTo(position);
+    }
+
+    function updateStatus(message, type = 'info') {
+        const statusMsg = document.getElementById('status-message');
+        if (statusMsg) {
+            statusMsg.classList.remove('d-none', 'bg-success', 'bg-warning', 'bg-danger');
+            statusMsg.classList.add(`bg-${type}`);
+            statusMsg.innerHTML = `<i class="fas fa-info-circle"></i> ${message}`;
+        }
+    }
+
+    function updateLastSeen(timestamp) {
+        const statusElement = document.querySelector('.tracking-status');
+        if (statusElement) {
+            const lastSeen = new Date(timestamp).toLocaleTimeString();
+            statusElement.innerHTML = `
+                <span class="badge bg-success mb-2">Online</span>
+                <span class="ms-2">Courier last seen: ${lastSeen}</span>
+            `;
+        }
+    }
+
+    function showError(message) {
+        const mapDiv = document.getElementById('map');
+        if (mapDiv) {
+            mapDiv.innerHTML = `
+                <div class="alert alert-danger m-3">
+                    <i class="fas fa-exclamation-triangle"></i> ${message}
+                </div>
+            `;
+        }
+    }
+
+    // Clean up when leaving the page
+    window.addEventListener('beforeunload', () => {
+        if (pollingInterval) {
+            clearInterval(pollingInterval);
+        }
+    });
+</script>
+{% endblock %}

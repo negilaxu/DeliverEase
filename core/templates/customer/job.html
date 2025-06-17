@@ -1,0 +1,707 @@
+{% extends 'customer/base.html' %}
+{% load tz %}
+
+{% load static %}
+
+{% block head %}
+
+<style>
+    .photo {
+        object-fit: cover;
+        width: 100%;
+        max-width: 130px;
+        height: auto;
+        aspect-ratio: 1;
+        border-radius: 5px;
+    }
+
+    .photo-blank {
+        border: 2px dashed #DFDFDF;
+        height: 100%;
+        width: 130px;
+        aspect-ratio: 1;
+        border-radius: 5px;
+        align-items: center;
+        display: flex;
+        justify-content: center;
+        text-align: center;
+        padding: 10px;
+        font-size: 0.9rem;
+    }
+
+    .map-container {
+        position: relative;
+        height: 400px;
+        width: 100%;
+        overflow: hidden;
+        border-radius: 8px;
+    }
+
+    @media (max-width: 576px) {
+        .map-container {
+            height: 300px; /* Smaller map on mobile */
+        }
+    }
+
+    @media (max-width: 992px) {
+        .photo, .photo-blank {
+            margin: 0 auto;
+            margin-top: 15px;
+        }
+        /* Center align address text on mobile */
+        .address-info {
+            text-align: center;
+        }
+    }
+
+    #pickup-photo, #delivery-photo {
+        width: 100%;
+        height: auto;
+        max-height: 300px;
+        object-fit: contain;
+        display: block;
+        margin: 0 auto;
+    }
+
+    @media (max-width: 576px) {
+        .card-body {
+            padding: 0.75rem;
+        }
+
+        h5.mb-2 {
+            font-size: 1.1rem;
+            text-align: center;
+        }
+    }
+
+    .map-error {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(255, 255, 255, 0.9);
+        padding: 15px;
+        border-radius: 4px;
+        text-align: center;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    }
+</style>
+
+<!-- Add Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-database-compat.js"></script>
+
+<!-- Initialize Firebase -->
+<script>
+    // Only initialize if not already initialized
+    if (typeof firebase === 'undefined' || !firebase.apps.length) {
+        const firebaseConfig = {
+            apiKey: "{{ FIREBASE_API_KEY }}",
+            authDomain: "{{ FIREBASE_AUTH_DOMAIN }}",
+            projectId: "{{ FIREBASE_PROJECT_ID }}",
+            storageBucket: "{{ FIREBASE_STORAGE_BUCKET }}",
+            messagingSenderId: "{{ FIREBASE_MESSAGING_SENDER_ID }}",
+            appId: "{{ FIREBASE_APP_ID }}",
+            databaseURL: "{{ FIREBASE_DATABASE_URL }}"
+        };
+
+        try {
+            // Initialize Firebase
+            firebase.initializeApp(firebaseConfig);
+            console.log("Firebase initialized successfully in job.html");
+        } catch (error) {
+            console.error("Firebase initialization error:", error);
+        }
+    }
+</script>
+
+<script src="https://maps.googleapis.com/maps/api/js?key={{ GOOGLE_MAP_API_KEY }}&callback=initMap&libraries=places&v=weekly" async defer></script>
+
+<!-- GoogleMaps API -->
+
+<script>
+    // Global variables
+    let map;
+    let courierMarker;
+    let pollingInterval = null;
+    let lastCourierPosition = null;
+    const pickupLat = parseFloat("{{ job.pickup_lat|default:0 }}");
+    const pickupLng = parseFloat("{{ job.pickup_lng|default:0 }}");
+    const deliveryLat = parseFloat("{{ job.delivery_lat|default:0 }}");
+    const deliveryLng = parseFloat("{{ job.delivery_lng|default:0 }}");
+    const jobId = "{{ job.id }}"; // Replace with actual job ID
+    const POLLING_INTERVAL_MS = 5000; // Configurable polling interval
+
+    function initMap() {
+        // Check if Google Maps API is loaded
+        if (!window.google || !window.google.maps) {
+            displayError("Google Maps API failed to load.");
+            return;
+        }
+
+        // Create map with dynamic center
+        const center = getMapCenter();
+        map = new google.maps.Map(document.getElementById("map"), {
+            zoom: 12,
+            center,
+            mapTypeControl: false,
+            fullscreenControl: false,
+            streetViewControl: false
+        });
+
+        // Initialize directions services
+        const directionsService = new google.maps.DirectionsService();
+        const directionsRenderer = new google.maps.DirectionsRenderer({
+            suppressMarkers: true, // Prevent default markers
+            polylineOptions: {
+                strokeColor: "#FF0000",
+                strokeOpacity: 0.7,
+                strokeWeight: 5,
+            },
+        });
+        directionsRenderer.setMap(map);
+
+        // Validate coordinates
+        if (areCoordinatesValid(pickupLat, pickupLng) && areCoordinatesValid(deliveryLat, deliveryLng)) {
+            calculateAndDisplayRoute(directionsService, directionsRenderer);
+
+            // Start tracking courier if jobId is valid
+            if (jobId) {
+                startCourierTracking();
+            }
+        } else {
+            // Display error for invalid coordinates
+            const infoWindow = new google.maps.InfoWindow({
+                content: "Invalid or missing location coordinates. Cannot display route."
+            });
+            infoWindow.setPosition(map.getCenter());
+            infoWindow.open(map);
+        }
+    }
+
+    // Calculate dynamic map center
+    function getMapCenter() {
+        if (areCoordinatesValid(pickupLat, pickupLng)) {
+            return { lat: pickupLat, lng: pickupLng };
+        } else if (areCoordinatesValid(deliveryLat, deliveryLng)) {
+            return { lat: deliveryLat, lng: deliveryLng };
+        }
+        return { lat: 0, lng: 0 }; // Fallback to global view
+    }
+
+    // Validate latitude and longitude
+    function areCoordinatesValid(lat, lng) {
+        return (
+            !isNaN(lat) && !isNaN(lng) &&
+            lat >= -90 && lat <= 90 &&
+            lng >= -180 && lng <= 180
+        );
+    }
+
+    function calculateAndDisplayRoute(directionsService, directionsRenderer) {
+        directionsService
+            .route({
+                origin: new google.maps.LatLng(pickupLat, pickupLng),
+                destination: new google.maps.LatLng(deliveryLat, deliveryLng),
+                travelMode: google.maps.TravelMode.DRIVING,
+            })
+            .then((response) => {
+                directionsRenderer.setDirections(response);
+
+                const leg = response.routes[0].legs[0];
+
+                // Add Pickup Marker
+                new google.maps.Marker({
+                    position: leg.start_location,
+                    map: map,
+                    title: "Pickup Location",
+                    icon: getMarkerIcon("{% static 'images/start.png' %}", "/static/images/default_start.png")
+                });
+
+                // Add Delivery Marker
+                new google.maps.Marker({
+                    position: leg.end_location,
+                    map: map,
+                    title: "Delivery Location",
+                    icon: getMarkerIcon("{% static 'images/end.png' %}", "/static/images/default_end.png")
+                });
+            })
+            .catch((e) => {
+                console.error("Directions error:", e);
+                displayError("Unable to calculate route between these locations.");
+            });
+    }
+
+    // Create marker icon with fallback
+    function getMarkerIcon(url, fallbackUrl) {
+        return {
+            url: url || fallbackUrl,
+            scaledSize: new google.maps.Size(32, 32)
+        };
+    }
+
+    // Display error message on the map container
+    function displayError(message) {
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'map-error';
+        errorDiv.innerHTML = `<p>${message}</p>`;
+
+        const mapContainer = document.getElementById('map-container');
+        // Remove existing error messages
+        const existingErrors = mapContainer.querySelectorAll('.map-error');
+        existingErrors.forEach(error => error.remove());
+        mapContainer.appendChild(errorDiv);
+    }
+
+    function startCourierTracking() {
+        // Initial fetch
+        fetchCourierLocation();
+
+        // Poll every POLLING_INTERVAL_MS
+        pollingInterval = setInterval(fetchCourierLocation, POLLING_INTERVAL_MS);
+    }
+
+    function fetchCourierLocation() {
+        fetch(`/api/job/courier_location/${jobId}/`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.error || !data.latitude || !data.longitude) {
+                    console.error(data.error || "Invalid courier location data");
+                    stopPolling();
+                    return;
+                }
+
+                const { latitude, longitude } = data;
+
+                // Avoid redundant updates
+                if (lastCourierPosition &&
+                    latitude === lastCourierPosition.latitude &&
+                    longitude === lastCourierPosition.longitude) {
+                    return;
+                }
+
+                lastCourierPosition = { latitude, longitude };
+
+                // Update or create the courier marker
+                if (!courierMarker) {
+                    courierMarker = new google.maps.Marker({
+                        position: { lat: latitude, lng: longitude },
+                        map: map,
+                        icon: getMarkerIcon("{% static 'images/courier.png' %}", "/static/images/default_courier.png"),
+                        title: "Courier Location"
+                    });
+                } else {
+                    courierMarker.setPosition({ lat: latitude, lng: longitude });
+                }
+            })
+            .catch(error => {
+                console.error("Error fetching courier location:", error);
+                stopPolling();
+            });
+    }
+
+    function stopPolling() {
+        if (pollingInterval !== null) {
+            clearInterval(pollingInterval);
+            pollingInterval = null;
+        }
+    }
+
+    // Clean up resources when page is unloaded
+    window.addEventListener('beforeunload', stopPolling);
+
+    // Optional: Stop polling if map is removed (e.g., in SPA)
+    const mapContainer = document.getElementById('map-container');
+    if (mapContainer) {
+        const observer = new MutationObserver(() => {
+            if (!document.contains(mapContainer)) {
+                stopPolling();
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+    }
+
+    // Add to customer job page
+    function initializeLocationTracking(jobId) {
+    const locationRef = firebase.database().ref(`courier_locations/${jobId}`);
+
+    locationRef.on('value', snapshot => {
+        const locationData = snapshot.val();
+        if (!locationData) return;
+
+        // Update courier marker position
+        updateCourierPosition(locationData.lat, locationData.lng);
+
+        // Update ETA if needed
+        updateEstimatedArrival(locationData);
+    });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+    // Get job ID from page
+    const jobId = "{{ job.id }}";
+
+    // Listen for real-time updates to this job
+    firebase.database().ref(`job_updates/${jobId}`).on('value', function(snapshot) {
+        const data = snapshot.val();
+        if (!data) return;
+
+        // If we have new pickup photo
+        if (data.pickup_photo_url) {
+            // Update pickup photo section
+            const pickupPhotoElement = document.getElementById('pickup-photo');
+            if (pickupPhotoElement) {
+                pickupPhotoElement.src = data.pickup_photo_url;
+                pickupPhotoElement.style.display = 'block';
+
+                // Show the pickup photo section
+                document.getElementById('pickup-photo-section').classList.remove('d-none');
+
+                // Update pickup time if available
+                if (data.picked_at) {
+                    document.getElementById('picked-at-time').textContent =
+                        new Date(data.picked_at).toLocaleString();
+                }
+
+                // Show alert notification
+                const alertElement = document.createElement('div');
+                alertElement.className = 'alert alert-success alert-dismissible fade show';
+                alertElement.innerHTML = `
+                    <i class="fas fa-check-circle me-2"></i>
+                    Package picked up! Photo uploaded by courier.
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
+                document.getElementById('alerts-container').appendChild(alertElement);
+
+                // Update status badge if needed
+                if (data.status) {
+                    updateJobStatus(data.status);
+                }
+            }
+        }
+
+        if (data.delivery_photo_url) {
+            // Update delivery photo section
+            const deliveryPhotoElement = document.getElementById('delivery-photo');
+            if (deliveryPhotoElement) {
+                deliveryPhotoElement.src = data.delivery_photo_url;
+                deliveryPhotoElement.style.display = 'block';
+
+                // Show the delivery photo section
+                document.getElementById('delivery-photo-section').classList.remove('d-none');
+
+                // Update delivery time if available
+                if (data.delivered_at) {
+                    document.getElementById('delivered-at-time').textContent =
+                        new Date(data.delivered_at).toLocaleString();
+                }
+
+                // Show alert notification
+                const alertElement = document.createElement('div');
+                alertElement.className = 'alert alert-success alert-dismissible fade show';
+                alertElement.innerHTML = `
+                    <i class="fas fa-check-circle me-2"></i>
+                    Package delivered! Delivery photo uploaded by courier.
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
+                document.getElementById('alerts-container').appendChild(alertElement);
+
+                // Update status badge
+                if (data.status) {
+                    updateJobStatus(data.status);
+                }
+            }
+        }
+    });
+});
+
+    // Helper function to update job status badges
+    function updateJobStatus(status) {
+        const statusElement = document.getElementById('job-status');
+        if (!statusElement) return;
+
+        // Clear all status classes
+        statusElement.className = '';
+
+        // Add appropriate class and text based on status
+        switch(status) {
+            case 'processing':
+                statusElement.classList.add('badge-processing');
+                statusElement.textContent = 'Processing';
+                break;
+            case 'picking':
+                statusElement.classList.add('badge-picking');
+                statusElement.textContent = 'Picking Up';
+                break;
+            case 'delivering':
+                statusElement.classList.add('badge-delivering');
+                statusElement.textContent = 'Delivering';
+                break;
+            case 'delivered':
+                statusElement.classList.add('badge', 'bg-info');
+                statusElement.textContent = 'Awaiting Customer confirmation';
+                break;
+            case 'completed':
+                statusElement.classList.add('badge', 'bg-success');
+                statusElement.textContent = 'Completed';
+                break;
+            case 'cancelled':
+                statusElement.classList.add('badge-cancelled');
+                statusElement.textContent = 'Cancelled';
+                break;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        updateJobStatus('{{ job.status }}');
+    });
+</script>
+
+<script>
+    const job = {
+    pickup_lat: 30.2239,
+    pickup_lng: 78.7831,
+    delivery_lat: 30.2339,
+    delivery_lng: 78.7931,
+    id: "12345"
+};
+    const staticImages = {
+        start: "/static/images/start.png",
+        end: "/static/images/end.png",
+        courier: "/static/images/courier.png"
+    };
+</script>
+
+{% endblock %}
+
+{% block main %}
+
+<!-- STATUS BADGE -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Order Details</h4>
+    <span class="badge {% if job.status == 'completed' %}bg-success{% elif job.status == 'cancelled' %}bg-danger{% elif job.status == 'processing' %}bg-dark{% else %}bg-warning{% endif %} p-2">
+        {{ job.get_status_display }}
+    </span>
+</div>
+
+<!-- JOB DESCRIPTION -->
+<div class="card bg-white mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-column flex-md-row">
+            {% if job.photo %}
+            <img src="{{ job.photo.url }}" class="rounded-3 me-3 mb-3 mb-md-0" width="150" height="150" style="width: 100%; max-width: 150px; height: auto; aspect-ratio: 1; object-fit: cover;">
+            {% else %}
+            <div class="rounded-3 me-3 mb-3 mb-md-0 bg-secondary d-flex align-items-center justify-content-center" style="width: 100%; max-width: 150px; aspect-ratio: 1;">
+                <i class="fas fa-box fa-3x text-white"></i>
+            </div>
+            {% endif %}
+
+            <div class="flex-grow-1">
+                {% if job.status == 'processing' %}
+                <form method="POST" class="float-end">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="cancel_job">
+                    <button type="submit" class="btn btn-outline-danger">Cancel Job</button>
+                </form>
+                {% endif %}
+
+                <h4>{{ job.name }}</h4>
+                <p class="text-secondary">{{ job.description }}</p>
+
+                <div class="row mt-3">
+                    <div class="col-6 col-md-3">
+                        <small class="text-secondary">CATEGORY</small><br />
+                        <span><b>{{ job.category.name }}</b></span>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <small class="text-secondary">SIZE</small><br />
+                        <span><b>{{ job.get_size_display }}</b></span>
+                    </div>
+                    <div class="col-6 col-md-3 mt-2 mt-md-0">
+                        <small class="text-secondary">PRICE</small><br />
+                        <span><b>${{ job.price }}</b></span>
+                    </div>
+                    <div class="col-6 col-md-3 mt-2 mt-md-0">
+                        <small class="text-secondary">QUANTITY</small><br />
+                        <span><b>{{ job.quantity }}</b></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- DELIVERY INFORMATION -->
+<div class="mb-3">
+    <b class="text-secondary">DELIVERY INFORMATION</b>
+</div>
+
+<div class="card bg-white mb-4">
+    <div class="card-body p-4">
+        <h5 class="mb-3 d-flex align-items-center">
+            <i class="fas fa-map-marker-alt text-danger me-2"></i> Pickup
+        </h5>
+        <div class="row">
+            <div class="col-md-4 address-info">
+                <b>Address</b><br />
+                <span>{{ job.pickup_address }}</span>
+            </div>
+            <div class="col-md-4 address-info">
+                <b>{{ job.pickup_name }}</b><br />
+                <span>{{ job.pickup_phone }}</span>
+            </div>
+            <div class="col-md-4 text-center text-md-start">
+                {% if job.pickup_photo %}
+                <img src="{{ job.pickup_photo.url }}" class="photo">
+                {% else %}
+                <div class="photo-blank">Pickup Photo Will Appear Here</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <hr class="my-4" />
+
+        <h5 class="mb-3 d-flex align-items-center">
+            <i class="fas fa-flag-checkered text-success me-2"></i> Delivery
+        </h5>
+        <div class="row">
+            <div class="col-md-4 address-info">
+                <b>Address</b><br />
+                <span>{{ job.delivery_address }}</span>
+            </div>
+            <div class="col-md-4 address-info">
+                <b>{{ job.delivery_name }}</b><br />
+                <span>{{ job.delivery_phone }}</span>
+            </div>
+            <div class="col-md-4 text-center text-md-start">
+                {% if job.delivery_photo %}
+                <img src="{{ job.delivery_photo.url }}" class="photo">
+                {% else %}
+                <div class="photo-blank">Delivery Photo Will Appear Here</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MAP AREA -->
+<div class="mb-3">
+    <b class="text-secondary">TRACK DELIVERY</b>
+</div>
+
+<div class="card bg-white mb-4">
+    <div class="card-body p-0">
+        <div id="map-container" class="map-container">
+            <div id="map" style="height: 100%; width: 100%;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ORDER TIMELINE -->
+<div class="mb-3">
+    <b class="text-secondary">ORDER TIMELINE</b>
+</div>
+<div class="card bg-white mb-4">
+    <div class="card-body p-3">
+        <ul class="list-group list-group-flush">
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-check-circle text-success me-2"></i> Order Created
+                </div>
+                <small class="text-muted">{% localtime on %}{{ job.created_at|date:"M d, Y g:i A" }}{% endlocaltime %}</small>
+            </li>
+
+            {% if job.courier %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-user text-primary me-2"></i>Assigned to Courier:
+                    <a href="{% url 'customer:courier_profile' job.courier.id %}" class="text-decoration-underline"><strong>{{ job.courier }}</strong>
+                    </a>
+                </div>
+                <small class="text-muted">{% localtime on %}{{ job.updated_at|date:"M d, Y g:i A" }}{% endlocaltime %}</small>
+            </li>
+            {% endif %}
+
+            {% if job.picked_at %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-box text-warning me-2"></i> Package Picked Up
+                </div>
+                <small class="text-muted">{% localtime on %}{{ job.picked_at|date:"M d, Y g:i A" }}{% endlocaltime %}</small>
+            </li>
+            {% endif %}
+
+            {% if job.delivered_at %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-flag-checkered text-success me-2"></i> Package Delivered
+                </div>
+                <small class="text-muted">{% localtime on %}{{ job.delivered_at|date:"M d, Y g:i A" }}{% endlocaltime %}</small>
+            </li>
+            {% endif %}
+        </ul>
+    </div>
+</div>
+
+<!-- Alert container for notifications -->
+<div id="alerts-container" class="position-fixed top-0 start-0 end-0 p-3" style="z-index: 1050;"></div>
+
+{% if job.status == 'delivered' %}
+<div class="mb-3">
+    <b class="text-secondary">DELIVERY CONFIRMATION</b>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+        <!-- Existing delivery confirmation UI -->
+        <div class="mt-4 d-flex flex-column flex-md-row justify-content-center gap-3">
+            <form method="post" action="{% url 'customer:confirm_delivery' job.id %}">
+                {% csrf_token %}
+                <button type="submit" name="action" value="confirm" class="btn btn-success btn-lg">
+                    <i class="fas fa-check-circle me-2"></i>Confirm Received
+                </button>
+            </form>
+
+            <!-- Add Not Received button -->
+            <form method="post" action="{% url 'customer:report_not_received' job.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-lg">
+                    <i class="fas fa-times-circle me-2"></i>Not Received
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if job.status == 'picking' or job.status == 'delivering' or job.status == 'delivered' and job.courier %}
+<div class="d-grid gap-2 col-12 col-md-6 mx-auto mt-3 mb-4">
+    <a href="{% url 'customer:job_tracking' job.id %}" class="btn btn-primary btn-lg">
+        <i class="fas fa-map-marker-alt me-2"></i> Track Delivery in Real-Time
+    </a>
+</div>
+{% endif %}
+
+{% if job.status == 'completed' and not has_review %}
+<div class="mt-3">
+    <a href="{% url 'customer:submit_courier_review' job.id %}" class="btn btn-outline-dark">
+        <i class="fas fa-star me-2"></i> Rate Your Courier
+    </a>
+</div>
+{% endif %}
+
+{% if job.status == 'completed' %}
+<div class="mt-3">
+    <a href="{% url 'customer:receipt_preview' job.id %}" class="btn btn-outline-info">
+        <i class="fas fa-file-invoice"></i> View Receipt
+    </a>
+</div>
+{% endif %}
+
+
+{% endblock %}

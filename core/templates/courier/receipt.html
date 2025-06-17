@@ -1,0 +1,82 @@
+{% extends 'courier/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Courier Information</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Name:</strong> {{ courier.user.get_full_name }}</p>
+                    <p><strong>Phone:</strong> {{ courier.phone }}</p>
+                    <p><strong>Status:</strong> {{ courier.status }}</p>
+                    <p><strong>Rating:</strong> {{ courier.rating|default:"Not rated yet" }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Customer Information</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Name:</strong> {{ job.customer.user.get_full_name }}</p>
+                    <p><strong>Phone:</strong> {{ job.customer.phone }}</p>
+                    <p><strong>Address:</strong> {{ job.delivery_address }}</p>
+                    <p><strong>Instructions:</strong> {{ job.delivery_instructions|default:"No special instructions" }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Job Details</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <p><strong>Job ID:</strong> {{ job.id }}</p>
+                    <p><strong>Status:</strong> {{ job.status }}</p>
+                    <p><strong>Created:</strong> {{ job.created_at|date:"F j, Y, g:i a" }}</p>
+                </div>
+                <div class="col-md-6">
+                    <p><strong>Pickup Address:</strong> {{ job.pickup_address }}</p>
+                    <p><strong>Delivery Address:</strong> {{ job.delivery_address }}</p>
+                    <p><strong>Distance:</strong> {{ job.distance|default:"N/A" }} km</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Payment Details</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <p><strong>Amount:</strong> ${{ job.price }}</p>
+                    <p><strong>Payment Status:</strong> {{ job.payment_status }}</p>
+                </div>
+                <div class="col-md-6">
+                    <p><strong>Payment Method:</strong> {{ job.payment_method|default:"Not specified" }}</p>
+                    <p><strong>Transaction ID:</strong> {{ job.transaction_id|default:"N/A" }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center">
+        <a href="{% url 'courier:current_job' %}" class="btn btn-primary me-2">
+            <i class="fas fa-arrow-left"></i> Back to Current Job
+        </a>
+        <a href="{% url 'courier:available_jobs' %}" class="btn btn-success">
+            <i class="fas fa-list"></i> View Available Jobs
+        </a>
+    </div>
+</div>
+{% endblock %}

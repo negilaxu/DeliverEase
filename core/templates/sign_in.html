@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% load django_bootstrap5 %}
+
+{% block content %}
+
+<div class="container my-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-5 col-md-7 col-sm-9">
+            <div class="card border-0 shadow-lg rounded-3 overflow-hidden">
+                <div class="card-header bg-gradient
+                    {% if request.GET.next != '/courier/' %}
+                    bg-primary
+                    {% else %}
+                    bg-success
+                    {% endif %} text-white p-4 text-center">
+                    <h4 class="text-uppercase fw-bold mb-0">
+                        {% if request.GET.next != '/courier/' %}
+                        <i class="fas fa-user-tag me-2"></i> Customer Sign In
+                        {% else %}
+                        <i class="fas fa-motorcycle me-2"></i> Courier Sign In
+                        {% endif %}
+                    </h4>
+                </div>
+                <div class="card-body p-4">
+                    <div class="text-center mb-4">
+                        <div class="display-1 mb-3 text-muted">
+                            {% if request.GET.next != '/courier/' %}
+                            <i class="fas fa-shopping-bag"></i>
+                            {% else %}
+                            <i class="fas fa-shipping-fast"></i>
+                            {% endif %}
+                        </div>
+                        <p class="text-muted">Welcome back! Please enter your credentials to access your account.</p>
+                    </div>
+
+                    <form method="post" class="needs-validation" novalidate>
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in form.non_field_errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <div class="form-floating mb-3">
+                            <input type="email" class="form-control" id="email" name="username" placeholder="Email" required>
+                            <label for="email"><i class="fas fa-envelope me-2"></i>Email</label>
+                            {% if form.username.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.username.errors %}{{ error }}{% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="form-floating mb-4 positon-relative">
+                            <input type="password" class="form-control" id="password" name="password" placeholder="Password" required>
+                            <label for="password"><i class="fas fa-lock me-2"></i>Password</label>
+                            <button type="button" class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-muted password-toggle" style="z-index: 5;">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            {% if form.password.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.password.errors %}{{ error }}{% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="rememberMe">
+                            <label class="form-check-label" for="rememberMe">Remember me</label>
+                        </div>
+
+                        <button type="submit" class="btn
+                            {% if request.GET.next != '/courier/' %}
+                            btn-primary
+                            {% else %}
+                            btn-success
+                            {% endif %} w-100 py-3 mb-3">
+                            <i class="fas fa-sign-in-alt me-2"></i> Sign In
+                        </button>
+
+                        <div class="text-center">
+                            <p class="mb-0">New to DeliverEase?
+                                <a href="/sign-up/?next={{ request.GET.next }}" class="fw-bold
+                                    {% if request.GET.next != '/courier/' %}
+                                    text-primary
+                                    {% else %}
+                                    text-success
+                                    {% endif %}">Create an account</a>
+                            </p>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card-footer bg-light p-3 text-center">
+                    <small class="text-muted">By signing in, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a></small>
+                </div>
+            </div>
+
+            <div class="text-center mt-4">
+                <div class="btn-group" role="group" aria-label="User type selection">
+                    <a href="/sign-in/?next=/customer/" class="btn btn-sm {% if request.GET.next != '/courier/' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                        <i class="fas fa-user-tag me-1"></i> Customer
+                    </a>
+                    <a href="/sign-in/?next=/courier/" class="btn btn-sm {% if request.GET.next == '/courier/' %}btn-success{% else %}btn-outline-success{% endif %}">
+                        <i class="fas fa-motorcycle me-1"></i> Courier
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        transition: all 0.3s ease;
+    }
+
+    .form-control:focus {
+        border-color: {% if request.GET.next != '/courier/' %}#0d6efd{% else %}#198754{% endif %};
+        box-shadow: 0 0 0 0.25rem {% if request.GET.next != '/courier/' %}rgba(13, 110, 253, 0.25){% else %}rgba(25, 135, 84, 0.25){% endif %};
+    }
+
+    .form-floating label {
+        padding-left: 1rem;
+    }
+
+    .form-floating input {
+        padding-left: 1rem;
+    }
+
+    .btn-group .btn {
+        min-width: 100px;
+        transition: all 0.3s ease;
+    }
+
+    .btn-group .btn:hover {
+        transform: translateY(-1px);
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Password toggle functionality
+        const passwordToggle = document.querySelector('.password-toggle');
+        const passwordInput = document.getElementById('password');
+
+        passwordToggle.addEventListener('click', function() {
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                passwordToggle.innerHTML = '<i class="fas fa-eye-slash"></i>';
+            } else {
+                passwordInput.type = 'password';
+                passwordToggle.innerHTML = '<i class="fas fa-eye"></i>';
+            }
+        });
+
+        // Add active class to current user type button
+        const currentPath = window.location.pathname;
+        const nextParam = new URLSearchParams(window.location.search).get('next');
+
+        const customerBtn = document.querySelector('a[href*="next=/customer/"]');
+        const courierBtn = document.querySelector('a[href*="next=/courier/"]');
+
+        if (nextParam === '/courier/') {
+            courierBtn.classList.add('active');
+            customerBtn.classList.remove('active');
+        } else {
+            customerBtn.classList.add('active');
+            courierBtn.classList.remove('active');
+        }
+    });
+</script>
+
+{% endblock %}

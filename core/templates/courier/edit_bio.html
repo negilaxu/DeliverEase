@@ -1,0 +1,42 @@
+{% extends 'courier/base.html' %}
+{% load static %}
+
+{% block content %}
+
+<div class="container py-4">
+    <div class="d-flex align-items-center mb-4">
+        <a href="{% url 'courier:profile' %}" class="btn btn-light me-3">
+            <i class="fas fa-arrow-left"></i>
+        </a>
+        <h4 class="mb-0">Edit Bio</h4>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <p class="text-muted mb-4">Your bio helps customers get to know you better. Share a bit about yourself, your experience, or your interests.</p>
+
+            <form method="post" action="{% url 'courier:edit_bio' %}">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label for="bio" class="form-label">Your Bio</label>
+                    <textarea
+                        class="form-control"
+                        id="bio"
+                        name="bio"
+                        rows="5"
+                        placeholder="Write something about yourself..."
+                    >{{ request.user.courier.bio|default:'' }}</textarea>
+                    <div class="form-text">Minimum 10 characters, maximum 500 characters</div>
+                </div>
+
+                <div class="d-grid gap-2 d-flex justify-content-end">
+                    <a href="{% url 'courier:profile' %}" class="btn btn-light">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Save Bio</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

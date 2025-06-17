@@ -1,0 +1,572 @@
+{% extends 'courier/base.html' %}
+{% load static %}
+
+{% block head %}
+<style>
+    .card {
+        overflow: visible !important;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .cover-container {
+        position: relative;
+    }
+
+    /* Enhanced card styling */
+    .hover-shadow:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
+    }
+
+    /* Icon circles */
+    .icon-circle {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .icon-circle-sm {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .icon-circle-lg {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Background soft colors */
+    .bg-primary-soft {
+        background-color: rgba(13, 110, 253, 0.1);
+    }
+
+    .bg-success-soft {
+        background-color: rgba(25, 135, 84, 0.1);
+    }
+
+    .bg-warning-soft {
+        background-color: rgba(255, 193, 7, 0.1);
+    }
+
+    .bg-danger-soft {
+        background-color: rgba(220, 53, 69, 0.1);
+    }
+
+    /* Avatar circle for reviews */
+    .avatar-circle {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #f8f9fa;
+        font-weight: 600;
+        border: 2px solid #dee2e6;
+    }
+
+    .initials {
+        font-size: 14px;
+        font-weight: bold;
+        color: #495057;
+        text-transform: uppercase;
+    }
+
+    /* Review item styling */
+    .review-item {
+        transition: background-color 0.2s;
+        border-radius: 8px;
+        margin-bottom: 8px;
+    }
+
+    .review-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    .review-comment {
+        line-height: 1.5;
+        font-size: 14px;
+    }
+
+    /* Rating pill */
+    .rating-pill {
+        display: flex;
+        align-items: center;
+        font-size: 14px;
+    }
+
+    /* Pulse animation for the camera button */
+    .pulse-animation {
+        transition: all 0.3s ease;
+    }
+
+    .pulse-animation:hover {
+        transform: scale(1.1);
+        box-shadow: 0 0 0 rgba(0, 123, 255, 0.4);
+        animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+        0% {
+            box-shadow: 0 0 0 0 rgba(0, 123, 255, 0.4);
+        }
+        70% {
+            box-shadow: 0 0 0 10px rgba(0, 123, 255, 0);
+        }
+        100% {
+            box-shadow: 0 0 0 0 rgba(0, 123, 255, 0);
+        }
+    }
+
+    /* Page content spacing - FIXED */
+    .page-content {
+        padding: 10px;
+        padding-bottom: 120px; /* Space for bottom tabs */
+        min-height: calc(100vh - 80px); /* Adjust for bottom tabs */
+    }
+
+    /* Profile image error handling */
+    .profile-image {
+        object-fit: cover;
+        background-color: #f8f9fa;
+    }
+
+    /* Stats cards enhancement */
+    .stats-card {
+        border: 1px solid rgba(0,0,0,0.08);
+        transition: all 0.3s ease;
+    }
+
+    .stats-card:hover {
+        border-color: rgba(0,0,0,0.15);
+        transform: translateY(-2px);
+    }
+
+    /* Mobile responsiveness */
+    @media (max-width: 768px) {
+        .page-content {
+            padding: 5px;
+            padding-bottom: 130px; /* More space on mobile */
+        }
+
+        .icon-circle {
+            width: 36px;
+            height: 36px;
+        }
+
+        .icon-circle-sm {
+            width: 28px;
+            height: 28px;
+        }
+    }
+
+    /* Fix for potential overflow on small screens */
+    body {
+        overflow-x: hidden;
+    }
+
+    /* Smooth scroll behavior */
+    html {
+        scroll-behavior: smooth;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-content">
+    <!-- Profile Header with Photo Upload -->
+    <div class="card border-0 rounded-4 shadow-sm mb-4 overflow-visible">
+        <div class="position-absolute top-0 end-0 m-3" style="z-index: 1030;">
+            <div class="dropdown">
+                <button class="btn btn-light rounded-circle shadow-sm bg-dark text-white" type="button" id="profileDropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false" style="width: 40px; height: 40px;">
+                    <i class="fas fa-ellipsis-v"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="profileDropdownMenuButton">
+                    <li>
+                        <a class="dropdown-item" href="{% url 'customer:profile' %}">
+                            <i class="fas fa-user-circle me-2 text-secondary"></i>Customer Profile
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{% url 'courier:payout_method' %}">
+                            <i class="fas fa-wallet me-2 text-secondary"></i> Payout Settings
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <form action="{% url 'logout' %}" method="post" class="mb-0">
+                            {% csrf_token %}
+                            <button type="submit" class="dropdown-item text-danger">
+                                <i class="fas fa-sign-out-alt me-2"></i> Sign Out
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            <!-- Enhanced Cover Design -->
+            <div class="position-relative">
+                <!-- Background Cover -->
+                <div class="bg-light" style="height: 120px; background-color: #f8f9fa;">
+                    <!-- Gradient Overlay -->
+                    <div class="position-absolute top-0 start-0 w-100 h-100"
+                        style="background: linear-gradient(135deg, rgba(0,123,255,0.8) 0%, rgba(20,80,160,0.7) 50%, rgba(25,135,84,0.6) 100%);">
+                    </div>
+
+                    <!-- Decorative Elements -->
+                    <div class="position-absolute top-0 end-0 p-4">
+                        <div class="d-flex gap-3">
+                            <div class="text-white opacity-75">
+                                <i class="fas fa-route fa-2x"></i>
+                            </div>
+                            <div class="text-white opacity-50">
+                                <i class="fas fa-map-marker-alt fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Abstract Pattern -->
+                    <div class="position-absolute bottom-0 start-0 p-3">
+                        <div class="text-white opacity-30">
+                            <svg width="80" height="30" viewBox="0 0 100 40">
+                                <path d="M0,20 Q25,5 50,20 T100,20" fill="none" stroke="white" stroke-width="2" />
+                                <path d="M0,30 Q25,15 50,30 T100,30" fill="none" stroke="white" stroke-width="2" />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Status Indicator -->
+                    <div class="position-absolute top-0 start-0 m-3">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-light rounded-pill px-3 py-1 d-flex align-items-center">
+                                <span class="spinner-grow spinner-grow-sm text-success me-2" role="status" aria-hidden="true"></span>
+                                <span class="text-dark small fw-bold">Online</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 pb-4">
+                <div class="d-flex align-items-end position-relative" style="margin-top: -50px;">
+                    <!-- Profile Photo with Upload Option -->
+                    <div class="position-relative">
+                        {% if request.user.courier.profile_photo %}
+                            <img src="{{ request.user.courier.profile_photo.url }}"
+                                class="rounded-circle border border-4 border-white shadow profile-image"
+                                width="100" height="100" alt="Profile Photo"
+                                onerror="this.src='{% static 'images/avatar.png' %}'">
+                        {% else %}
+                            <img src="{% static 'images/avatar.png' %}"
+                                class="rounded-circle border border-4 border-white shadow profile-image"
+                                width="100" height="100" alt="Avatar">
+                        {% endif %}
+
+                        <!-- Camera Icon for Photo Upload -->
+                        <a href="#" class="position-absolute bottom-0 end-0 bg-dark text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm pulse-animation"
+                        style="width: 32px; height: 32px;"
+                        data-bs-toggle="modal"
+                        data-bs-target="#photoUploadModal">
+                            <i class="fas fa-camera"></i>
+                        </a>
+                    </div>
+
+                    <div class="flex-grow-1 ms-3 mt-3">
+                        <h4 class="mb-1 fw-bold">{{ request.user.get_full_name|default:"Unnamed User" }}</h4>
+                        {% if request.user.courier.verification_status == "approved" %}
+                            <span class="badge bg-success rounded-pill"><i class="fas fa-check-circle me-1"></i> Verified Courier</span>
+                        {% elif request.user.courier.verification_status == "pending" %}
+                            <span class="badge bg-warning text-dark rounded-pill"><i class="fas fa-clock me-1"></i> Verification Pending</span>
+                        {% else %}
+                            <span class="badge bg-danger rounded-pill"><i class="fas fa-exclamation-circle me-1"></i> Verification Required</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-4">
+            <div class="card shadow-sm h-100 rounded-4 stats-card">
+                <div class="card-body text-center py-3">
+                    <h5 class="text-success mb-1 fw-bold">${{ total_earnings|default:"0.00"|floatformat:2 }}</h5>
+                    <small class="text-secondary">Earnings</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card shadow-sm h-100 rounded-4 stats-card">
+                <div class="card-body text-center py-3">
+                    <h5 class="text-info mb-1 fw-bold">{{ total_jobs|default:"0" }}</h5>
+                    <small class="text-secondary">Jobs</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card shadow-sm h-100 rounded-4 stats-card">
+                <div class="card-body text-center py-3">
+                    <h5 class="text-primary mb-1 fw-bold">{{ total_km|default:"0"|floatformat:0 }}</h5>
+                    <small class="text-secondary">Km</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Verification Status Card -->
+    <div class="card border-0 rounded-4 shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="card-title d-flex align-items-center mb-3">
+                <i class="fas fa-id-card text-dark me-2"></i>Verification Status
+            </h5>
+
+            <a href="{% url 'courier:verification_details' %}" class="text-decoration-none">
+                <div class="d-flex align-items-center">
+                    {% if request.user.courier.verification_status == "approved" %}
+                    <div class="bg-success text-white rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 32px; height: 32px;">
+                        <i class="fas fa-check"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <strong>Verified Account</strong>
+                        <p class="mb-0 text-muted small">Your identity has been verified</p>
+                    </div>
+                    {% elif request.user.courier.verification_status == "pending" %}
+                    <div class="bg-warning text-dark rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 32px; height: 32px;">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <strong>Verification Pending</strong>
+                        <p class="mb-0 text-muted small">Your document is being reviewed</p>
+                    </div>
+                    {% else %}
+                    <div class="bg-danger text-white rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 32px; height: 32px;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <strong>Verification Required</strong>
+                        <p class="mb-0 text-muted small">Please verify your identity</p>
+                    </div>
+                    {% endif %}
+                    <i class="fas fa-chevron-right text-muted"></i>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Personal Information section -->
+    <div class="card border-0 rounded-4 shadow-sm mb-4 hover-shadow">
+        <div class="card-header bg-transparent border-0 pt-4 px-4">
+            <h5 class="card-title d-flex align-items-center mb-0">
+                <span class="icon-circle bg-primary-soft me-2 d-flex align-items-center justify-content-center">
+                    <i class="fas fa-info-circle text-primary"></i>
+                </span>
+                Personal Information
+            </h5>
+        </div>
+        <div class="card-body p-4 pt-0">
+            <div class="list-group list-group-flush">
+                <!-- Phone Number -->
+                <div class="list-group-item border-0 px-0 py-3 d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle-sm bg-light me-3">
+                            <i class="fas fa-phone text-secondary"></i>
+                        </div>
+                        <strong>Phone Number</strong>
+                    </div>
+                    <span class="badge bg-light text-dark px-3 py-2 rounded-pill">{{ request.user.courier.phone_number|default:"Not provided" }}</span>
+                </div>
+
+                <!-- Address -->
+                <div class="list-group-item border-0 px-0 py-3 d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle-sm bg-light me-3">
+                            <i class="fas fa-home text-secondary"></i>
+                        </div>
+                        <strong>Address</strong>
+                    </div>
+                    <span class="badge bg-light text-dark px-3 py-2 rounded-pill" title="{{ request.user.courier.address|default:'Not provided' }}">
+                        {{ request.user.courier.address|default:"Not provided"|truncatechars:25 }}
+                    </span>
+                </div>
+
+                <!-- Vehicle Type -->
+                <div class="list-group-item border-0 px-0 py-3 d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle-sm bg-light me-3">
+                            <i class="fas fa-car text-secondary"></i>
+                        </div>
+                        <strong>Vehicle Type</strong>
+                    </div>
+                    <span class="badge bg-light text-dark px-3 py-2 rounded-pill">{{ request.user.courier.get_vehicle_type_display|default:"Not provided" }}</span>
+                </div>
+
+                <!-- License Plate -->
+                <div class="list-group-item border-0 px-0 py-3 d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle-sm bg-light me-3">
+                            <i class="fas fa-id-card text-secondary"></i>
+                        </div>
+                        <strong>License Plate</strong>
+                    </div>
+                    <span class="badge bg-light text-dark px-3 py-2 rounded-pill">{{ request.user.courier.license_plate|default:"Not provided" }}</span>
+                </div>
+            </div>
+
+            <a href="{% url 'courier:edit_profile' %}" class="btn btn-primary mt-3 w-100">
+                <i class="fas fa-edit me-1"></i> Edit Information
+            </a>
+        </div>
+    </div>
+
+    <!-- Public Profile Card -->
+    <div class="card border-0 rounded-4 shadow-sm mb-4 hover-shadow">
+        <div class="card-body p-4">
+            <a href="{% url 'courier:public_profile' %}" class="text-decoration-none">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-circle bg-success-soft me-3">
+                            <i class="fas fa-user-circle text-success"></i>
+                        </div>
+                        <div>
+                            <h5 class="card-title mb-1">Your Public Profile</h5>
+                            <p class="text-muted mb-0 small">View how customers see your profile</p>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center">
+                        <!-- Rating summary -->
+                        <div class="rating-pill bg-warning-soft px-3 py-2 rounded-pill me-3">
+                            <i class="fas fa-star text-warning me-1"></i>
+                            <span class="fw-bold">{{ request.user.courier.average_rating|default:0|floatformat:1 }}</span>
+                        </div>
+                        <div class="icon-circle-sm bg-primary-soft">
+                            <i class="fas fa-chevron-right text-primary"></i>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Recent Reviews Card -->
+    <div class="card border-0 rounded-4 shadow-sm mb-4 hover-shadow">
+        <div class="card-header bg-transparent border-0 pt-4 px-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0 d-flex align-items-center">
+                    <span class="icon-circle bg-warning-soft me-2 d-flex align-items-center justify-content-center">
+                        <i class="fas fa-comment-alt text-warning"></i>
+                    </span>
+                    Recent Reviews
+                    <span class="badge bg-dark rounded-pill ms-2">{{ courier_reviews|length|default:0 }}</span>
+                </h5>
+                {% if courier_reviews %}
+                <a href="{% url 'courier:all_reviews' %}" class="btn btn-sm btn-outline-primary text-decoration-none">
+                    View All
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="card-body px-4 pt-0">
+            {% if courier_reviews %}
+                <div class="list-group list-group-flush">
+                    {% for review in courier_reviews|slice:":3" %}
+                    <div class="list-group-item px-0 py-3 border-top review-item">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="d-flex align-items-center">
+                                <div class="avatar-circle me-2">
+                                    <span class="initials">{{ review.customer.user.get_full_name|default:"U"|slice:":1" }}</span>
+                                </div>
+                                <strong>{{ review.customer.user.get_full_name|default:"Anonymous User" }}</strong>
+                            </div>
+                            <small class="text-muted">{{ review.created_at|date:"M d, Y" }}</small>
+                        </div>
+                        <div class="rating-stars mb-2">
+                            {% for i in "12345" %}
+                                {% if forloop.counter <= review.rating %}
+                                    <i class="fas fa-star text-warning"></i>
+                                {% else %}
+                                    <i class="far fa-star text-warning"></i>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                        <p class="mb-0 text-secondary review-comment">{{ review.comment|default:"No comment provided." }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center p-4 border-top mt-2 empty-state">
+                    <div class="icon-circle-lg bg-light mx-auto mb-3">
+                        <i class="far fa-comment-alt text-secondary fa-lg"></i>
+                    </div>
+                    <h6 class="text-secondary mb-1">No reviews yet</h6>
+                    <p class="text-muted small mb-0">Reviews will appear here when customers rate your deliveries</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Payout Setup Card -->
+    <div class="card border-0 rounded-4 shadow-sm mb-5">
+        <div class="card-body">
+            <h5 class="card-title d-flex align-items-center mb-3">
+                <i class="fas fa-money-bill-wave text-secondary me-2"></i>Payout Method
+            </h5>
+            <a href="{% url 'courier:payout_method' %}" class="btn btn-outline-secondary w-100">
+                <i class="fas fa-wallet me-2"></i> Setup Payout Method
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Photo Upload Modal -->
+<div class="modal fade" id="photoUploadModal" tabindex="-1" aria-labelledby="photoUploadModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="photoUploadModalLabel">Change Profile Photo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" action="{% url 'courier:update_profile_photo' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="profilePhoto" class="form-label">Choose a new profile photo</label>
+                        <input type="file" class="form-control" id="profilePhoto" name="profile_photo" accept="image/*" required>
+                        <div class="form-text">Max file size: 5MB. Recommended aspect ratio: 1:1 (square)</div>
+                    </div>
+
+                    {% if request.user.courier.profile_photo %}
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="removePhoto" name="remove_photo">
+                        <label class="form-check-label" for="removePhoto">
+                            Remove current photo
+                        </label>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-dark">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% include 'courier/bottom_tabs.html' %}
+
+{% endblock %}

@@ -1,0 +1,123 @@
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging-compat.js"></script>
+
+<script>
+    // Global status object to track Firebase capabilities
+    const firebaseStatus = {
+        initialized: false,
+        messaging: false
+    };
+
+    // Add online/offline listeners
+    window.addEventListener('offline', () => {
+        console.log('App is offline');
+        document.dispatchEvent(new CustomEvent('firebase-offline'));
+    });
+
+    window.addEventListener('online', () => {
+        console.log('App is back online');
+        document.dispatchEvent(new CustomEvent('firebase-online'));
+    });
+
+    // Listen for Firebase initialization
+    document.addEventListener('firebase-initialized', () => {
+        console.log('Firebase initialization event received');
+        firebaseStatus.initialized = true;
+        if (navigator.onLine) {
+            initMessaging();
+        }
+    });
+
+    // Initialize messaging
+    function initMessaging() {
+        try {
+            if (!firebase.apps.length) {
+                throw new Error('Firebase not initialized');
+            }
+
+            const messaging = firebase.messaging();
+            firebaseStatus.messaging = true;
+
+            // Handle foreground messages
+            messaging.onMessage((payload) => {
+                console.log('Message received in foreground: ', payload);
+
+                const notificationTitle = payload.notification.title || 'New Notification';
+                const notificationOptions = {
+                    body: payload.notification.body || 'You have a new notification',
+                    icon: '/static/images/logo.png'
+                };
+
+                // Show notification
+                if ('Notification' in window) {
+                    new Notification(notificationTitle, notificationOptions);
+                }
+            });
+
+            // Request permission and get token
+            requestNotificationPermission();
+
+        } catch (error) {
+            console.error('Messaging initialization failed:', error);
+            firebaseStatus.messaging = false;
+            document.dispatchEvent(new CustomEvent('firebase-messaging-failed'));
+        }
+    }
+
+    // Request notification permission
+    function requestNotificationPermission() {
+        if ('Notification' in window) {
+            Notification.requestPermission()
+                .then((permission) => {
+                    if (permission === 'granted') {
+                        console.log('Notification permission granted.');
+                        return firebase.messaging().getToken({
+                            vapidKey: "{{ VAPID_KEY }}"
+                        });
+                    } else {
+                        console.log('Unable to get permission to notify.');
+                        return null;
+                    }
+                })
+                .then((currentToken) => {
+                    if (currentToken) {
+                        console.log('FCM token available:', currentToken);
+                        sendTokenToServer(currentToken);
+                    } else {
+                        console.log('No FCM token available');
+                    }
+                })
+                .catch((err) => {
+                    console.error('An error occurred while retrieving token:', err);
+                });
+        }
+    }
+
+    // Send the FCM token to your server
+    function sendTokenToServer(token) {
+        fetch('/api/register_fcm_token/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
+            },
+            body: JSON.stringify({
+                token: token,
+                user_id: '{{ request.user.id }}'
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('FCM token registered with server:', data);
+        })
+        .catch(error => {
+            console.error('Error registering FCM token with server:', error);
+        });
+    }
+</script>

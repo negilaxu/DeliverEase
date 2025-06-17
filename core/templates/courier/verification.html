@@ -1,0 +1,43 @@
+{% extends 'courier/base.html' %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-body p-4">
+                    <h2 class="text-center mb-4">Courier Verification</h2>
+
+                    <div class="alert alert-info">
+                        <h5>Please verify your identity</h5>
+                        <p>Before you can start accepting deliveries, we need to verify your identity. Please upload a government-issued ID document (driver's license, passport, or national ID card).</p>
+                    </div>
+
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label class="form-label">Government ID</label>
+                            {{ form.id_document }}
+                            <small class="text-muted">Upload a clear photo or scan of your ID document. Accepted formats: JPG, PNG, PDF.</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="termsCheck" required>
+                                <label class="form-check-label" for="termsCheck">
+                                    I confirm that the document I'm uploading is genuine and belongs to me.
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">Submit for Verification</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

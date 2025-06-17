@@ -1,0 +1,514 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeliverEase</title>
+    <!-- PWA Support -->
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <meta name="theme-color" content="#b9d9fb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="DeliverEase">
+    <!-- Apple Icons -->
+    <link rel="apple-touch-icon" href="{% static 'images/icons/icon-192x192.png' %}">
+    <link rel="apple-touch-icon" sizes="512x512" href="{% static 'images/icons/icon-512x512.png' %}">
+    <link rel="shortcut icon" href="{% static 'images/favicon.png' %}" type="image/png">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'images/favicon.png' %}">
+
+    {% load django_bootstrap5 %}
+    {% bootstrap_css %}
+    {% bootstrap_javascript %}
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        h1, h2, h3, h4, h5, .btn {
+            font-family: 'Poppins', sans-serif;
+        }
+
+        a {
+            text-decoration: none;
+        }
+
+        /* Styling for Logo */
+        /* Logo animation */
+        .delivery-icon {
+            display: inline-block;
+            position: relative;
+            animation: truck-drive 2s ease-in-out;
+        }
+
+        .brand-text {
+            display: inline-block;
+            opacity: 0;
+            transform: translateX(-20px);
+            animation: text-reveal 1s ease-out 1.5s forwards;
+        }
+
+        @keyframes truck-drive {
+            0% { transform: translateX(-50px); opacity: 0; }
+            40% { transform: translateX(10px); opacity: 1; }
+            60% { transform: translateX(-5px); }
+            80% { transform: translateX(0); }
+            100% { transform: translateX(0); }
+        }
+
+        @keyframes text-reveal {
+            0% { opacity: 0; transform: translateX(-20px); }
+            100% { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Add a hover effect for both elements */
+        .navbar-brand:hover .delivery-icon {
+            animation: truck-bounce 0.6s;
+        }
+
+        .navbar-brand:hover .brand-text {
+            color: #3498db;
+            transition: color 0.3s ease;
+        }
+
+        @keyframes truck-bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        /* Toast styling */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1050;
+        }
+
+        .modal-content {
+            border-radius: 15px;
+            border: none;
+        }
+
+        .modal-header {
+            border-bottom: 1px solid #dee2e6;
+            background-color: #f8f9fa;
+            border-radius: 15px 15px 0 0;
+        }
+
+        .modal-footer {
+            border-top: 1px solid #dee2e6;
+            background-color: #f8f9fa;
+            border-radius: 0 0 15px 15px;
+        }
+
+        .modal-body {
+            padding: 2rem;
+        }
+
+        .modal-body h6 {
+            color: #4a6bff;
+        }
+
+        .modal-body ul {
+            padding-left: 1.5rem;
+        }
+
+        .modal-body li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+
+    {%block head%}{%endblock%}
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{% url 'home' %}">
+                    <i class="fa-solid fa-truck-fast delivery-icon"></i>
+                    <span class="brand-text">DeliverEase</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    {% if request.user.is_authenticated and request.path|slice:":10" == '/customer/' %}
+                    <li class="nav-item">
+                        <a class="nav-link px-3" href="{% url 'customer:profile' %}">Profile</a>
+                    </li>
+                    {% elif not request.user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link px-3" href="{% url 'home' %}">Home</a>
+                    </li>
+                    {% endif %}
+                </ul>
+
+                <ul class="navbar-nav ms-auto">
+                    {% if not request.user.is_authenticated %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="authDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-user me-1"></i> Sign In
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="authDropdown">
+                            <li>
+                                <a class="dropdown-item {% if request.GET.next != '/courier/' %}active{% endif %}" href="/sign-in/?next=/customer/">
+                                    <i class="fas fa-user-tag me-2"></i> As Customer
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item {% if request.GET.next == '/courier/' %}active{% endif %}" href="/sign-in/?next=/courier/">
+                                    <i class="fas fa-motorcycle me-2"></i> As Courier
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                        </ul>
+                    </li>
+                    {% else %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="true">
+                            <i class="fas fa-user-circle me-1"></i> {{ request.user.get_full_name|title }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                            <li>
+                                <a class="dropdown-item" href="/customer/profile/">
+                                    <i class="fas fa-user me-2"></i> Customer Profile
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="/courier/profile/">
+                                    <i class="fas fa-motorcycle me-2"></i> Courier Profile
+                                </a>
+                            </li>
+                            <!-- PWA Install Button -->
+                            <li class="nav-item d-none px-3 py-1" id="install-button">
+                                <button class="nav-link btn btn-dark btn-sm w-100 bg-dark">
+                                    <i class="fas fa-download me-1"></i> Install App
+                                </button>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form action="{% url 'logout' %}" method="post" class="px-3 py-1">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                                        <i class="fas fa-sign-out-alt me-1"></i> Sign Out
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    {% block content %}{% endblock %}
+
+    <footer class="bg-dark text-white py-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4 mb-4 mb-lg-0">
+                    <h5 class="fw-bold mb-4">DeliverEase</h5>
+                    <p>Revolutionizing delivery with crowdsourcing technology that connects local couriers with customers.</p>
+                    <div class="d-flex gap-3 mt-4">
+                        <a href="#" class="text-white"><i class="fab fa-facebook-f"></i></a>
+                        <a href="#" class="text-white"><i class="fab fa-x-twitter"></i></a>
+                        <a href="#" class="text-white"><i class="fab fa-instagram"></i></a>
+                        <a href="#" class="text-white"><i class="fab fa-linkedin-in"></i></a>
+                    </div>
+                </div>
+            </div>
+            <hr class="my-4 bg-light opacity-25">
+            <div class="row align-items-center">
+                <div class="col-md-6 text-center text-md-start">
+                    <p class="mb-0">&copy; {% now "Y" %} DeliverEase. All rights reserved.</p>
+                    <p class="mb-0 text-white-50 large"><i class="fa-solid fa-clock"></i> <span id="current-time"></span></p>
+                </div>
+                <div class="col-md-6 text-center text-md-end mt-3 mt-md-0">
+                    <a href="#" class="text-white-50 me-3" data-bs-toggle="modal" data-bs-target="#privacyPolicyModal">
+                        <i class="fas fa-shield-alt me-1"></i>Privacy Policy
+                    </a>
+                    <a href="#" class="text-white-50 me-3" data-bs-toggle="modal" data-bs-target="#termsOfServiceModal">
+                        <i class="fas fa-file-contract me-1"></i>Terms of Service
+                    </a>
+                    <a href="#" class="text-white-50" data-bs-toggle="modal" data-bs-target="#cookiePolicyModal">
+                        <i class="fas fa-cookie me-1"></i>Cookie Policy
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Privacy Policy Modal -->
+    <div class="modal fade" id="privacyPolicyModal" tabindex="-1" aria-labelledby="privacyPolicyModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="privacyPolicyModalLabel">
+                        <i class="fas fa-shield-alt me-2"></i>Privacy Policy
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <h6 class="fw-bold mb-3">1. Information We Collect</h6>
+                    <p>We collect information that you provide directly to us, including:</p>
+                    <ul>
+                        <li>Name and contact information</li>
+                        <li>Account credentials</li>
+                        <li>Payment information</li>
+                        <li>Delivery preferences and history</li>
+                    </ul>
+
+                    <h6 class="fw-bold mb-3">2. How We Use Your Information</h6>
+                    <p>We use the information we collect to:</p>
+                    <ul>
+                        <li>Provide and maintain our services</li>
+                        <li>Process your deliveries and payments</li>
+                        <li>Communicate with you about your account</li>
+                        <li>Improve our services</li>
+                    </ul>
+
+                    <h6 class="fw-bold mb-3">3. Information Sharing</h6>
+                    <p>We may share your information with:</p>
+                    <ul>
+                        <li>Couriers assigned to your deliveries</li>
+                        <li>Payment processors</li>
+                        <li>Service providers who assist our operations</li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Terms of Service Modal -->
+    <div class="modal fade" id="termsOfServiceModal" tabindex="-1" aria-labelledby="termsOfServiceModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="termsOfServiceModalLabel">
+                        <i class="fas fa-file-contract me-2"></i>Terms of Service
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <h6 class="fw-bold mb-3">1. Service Description</h6>
+                    <p>DeliverEase provides on-demand delivery services connecting customers with couriers for package delivery.</p>
+
+                    <h6 class="fw-bold mb-3">2. User Responsibilities</h6>
+                    <ul>
+                        <li>Provide accurate delivery information</li>
+                        <li>Ensure packages are properly packaged</li>
+                        <li>Maintain account security</li>
+                        <li>Comply with all applicable laws</li>
+                    </ul>
+
+                    <h6 class="fw-bold mb-3">3. Service Limitations</h6>
+                    <ul>
+                        <li>Delivery times are estimates only</li>
+                        <li>Service availability may vary by location</li>
+                        <li>Certain items may be restricted from delivery</li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cookie Policy Modal -->
+    <div class="modal fade" id="cookiePolicyModal" tabindex="-1" aria-labelledby="cookiePolicyModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="cookiePolicyModalLabel">
+                        <i class="fas fa-cookie me-2"></i>Cookie Policy
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <h6 class="fw-bold mb-3">1. What Are Cookies</h6>
+                    <p>Cookies are small text files that are stored on your device when you visit our website. They help us provide you with a better experience.</p>
+
+                    <h6 class="fw-bold mb-3">2. Types of Cookies We Use</h6>
+                    <ul>
+                        <li><strong>Essential Cookies:</strong> Required for basic website functionality</li>
+                        <li><strong>Authentication Cookies:</strong> Help maintain your login session</li>
+                        <li><strong>Preference Cookies:</strong> Remember your settings and preferences</li>
+                        <li><strong>Analytics Cookies:</strong> Help us understand how you use our website</li>
+                    </ul>
+
+                    <h6 class="fw-bold mb-3">3. Managing Cookies</h6>
+                    <p>You can control and/or delete cookies as you wish. You can delete all cookies that are already on your computer and you can set most browsers to prevent them from being placed.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS and dependencies -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Function to update the time display
+        function updateTime() {
+            const now = new Date();
+            const options = {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            };
+            document.getElementById('current-time').textContent = now.toLocaleString('en-US', options);
+        }
+
+        // Update time immediately and then every second
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        function toast(message, type) {
+            const toastEl = document.getElementById('liveToast');
+            const toastMessage = document.getElementById('toast-message');
+            const toastTitle = document.getElementById('toast-title');
+
+            // Set message
+            toastMessage.textContent = message;
+
+            // Set title based on type
+            if (type === 'success') {
+                toastTitle.textContent = 'Success';
+            } else if (type === 'error') {
+                toastTitle.textContent = 'Error';
+            } else if (type === 'warning') {
+                toastTitle.textContent = 'Warning';
+            } else {
+                toastTitle.textContent = 'Notification';
+            }
+
+            // Apply proper Bootstrap 5 classes based on message type
+            toastEl.className = 'toast';
+            if (type === 'success') {
+                toastEl.classList.add('text-bg-success');
+            } else if (type === 'error') {
+                toastEl.classList.add('text-bg-danger');
+            } else if (type === 'warning') {
+                toastEl.classList.add('text-bg-warning');
+            } else {
+                toastEl.classList.add('text-bg-primary');
+            }
+
+            // Show toast using Bootstrap 5 Toast API
+            const bsToast = new bootstrap.Toast(toastEl);
+            bsToast.show();
+        }
+
+        // Initialize Bootstrap components
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize all dropdowns
+            var dropdownElementList = [].slice.call(document.querySelectorAll('.dropdown-toggle'));
+            var dropdownList = dropdownElementList.map(function (dropdownToggleEl) {
+                return new bootstrap.Dropdown(dropdownToggleEl);
+            });
+
+            // Initialize navbar collapse
+            var navbarToggler = document.querySelector('.navbar-toggler');
+            var navbarCollapse = document.querySelector('.navbar-collapse');
+
+            if (navbarToggler && navbarCollapse) {
+                navbarToggler.addEventListener('click', function() {
+                    navbarCollapse.classList.toggle('show');
+                });
+
+                // Close navbar when clicking outside
+                document.addEventListener('click', function(event) {
+                    if (!navbarToggler.contains(event.target) && !navbarCollapse.contains(event.target)) {
+                        navbarCollapse.classList.remove('show');
+                    }
+                });
+            }
+
+            {% if messages %}
+                {% for message in messages %}
+                    toast("{{ message|escapejs }}", "{{ message.tags }}");
+                {% endfor %}
+            {% endif %}
+
+            const sections = document.querySelectorAll('.section');
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, {
+                threshold: 0.1
+            });
+
+            sections.forEach(section => {
+                observer.observe(section);
+            });
+        });
+    </script>
+
+    <!-- Toast container -->
+    <div class="toast-container position-fixed bottom-0 start-0 p-3">
+        <div id="liveToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <strong class="me-auto" id="toast-title">Notification</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body" id="toast-message">
+                <!-- Message will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // Register PWA service worker with better error handling
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+            navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                // First, unregister any problematic service workers
+                Promise.all(
+                    registrations.map(registration => {
+                        // Keep Firebase service worker
+                        if (registration.active && !registration.active.scriptURL.includes('firebase-messaging-sw.js')) {
+                            return registration.unregister();
+                        }
+                        return Promise.resolve();
+                    })
+                ).then(() => {
+                    // Register our service worker
+                    navigator.serviceWorker.register('/service-worker.js')
+                        .then(function(registration) {
+                            console.log('PWA Service Worker registered successfully with scope:', registration.scope);
+                        })
+                        .catch(function(error) {
+                            console.error('PWA Service Worker registration failed:', error);
+                        });
+                });
+            });
+        });
+    }
+    </script>
+    <script src="{% static 'js/app-install.js' %}"></script>
+</body>
+</html>

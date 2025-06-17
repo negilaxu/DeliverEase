@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center p-5">
+                    <div class="display-1 text-muted mb-4">
+                        <i class="fas fa-wifi-slash"></i>
+                    </div>
+
+                    <h1 class="h3 mb-4">You're offline</h1>
+
+                    <p class="mb-4">
+                        It seems you've lost your internet connection.
+                        Please check your connection and try again.
+                    </p>
+
+                    <div class="mt-5">
+                        <button onclick="window.location.reload()" class="btn btn-primary btn-lg">
+                            <i class="fas fa-sync me-2"></i> Retry
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

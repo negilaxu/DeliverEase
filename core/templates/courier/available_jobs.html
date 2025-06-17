@@ -1,0 +1,553 @@
+{% extends 'courier/base.html' %}
+{% load static %}
+{% include 'sw_registration.html' %}
+
+{% block head %}
+<script>
+    let map;
+    let markers = [];
+    let infoWindows = [];
+    let useAdvancedMarkers = false;
+
+    // Global handler for Google Maps authentication failures
+    window.gm_authFailure = function() {
+        console.error('Google Maps authentication failed - API key may be invalid or restricted');
+        document.getElementById('map-loading').classList.add('d-none');
+        document.getElementById('map-error').classList.remove('d-none');
+        document.getElementById('error-text').textContent = 'Google Maps API key error. The API key provided is invalid, expired, or has domain restrictions.';
+    };
+
+    function initMap() {
+        console.log('initMap called');
+
+        // Check if Google Maps is properly loaded
+        if (!window.google || !window.google.maps) {
+            console.error('Google Maps API not loaded');
+            document.getElementById('map-loading').classList.add('d-none');
+            document.getElementById('map-error').classList.remove('d-none');
+            document.getElementById('error-text').textContent = 'Google Maps could not be loaded. Please check your internet connection.';
+            return;
+        }
+
+        try {
+            // Map configuration with proper vector options for Advanced Markers
+            const mapOptions = {
+                zoom: 13,
+                center: { lat: 30.2239, lng: 78.7831 }, // Default center
+                mapTypeControl: false,
+                fullscreenControl: false,
+                streetViewControl: false
+            };
+
+            // If mapId is available, add it to enable Advanced Markers
+            const mapId = '{{ MAP_ID|default:"" }}';
+            if (mapId && !mapId.includes('{{')) {
+                console.log('Using Map ID for vector map:', mapId);
+                mapOptions.mapId = mapId;
+                useAdvancedMarkers = true;
+            } else {
+                console.log('No valid Map ID provided, Advanced Markers may not work correctly');
+            }
+
+            map = new google.maps.Map(document.getElementById("map"), mapOptions);
+            console.log('Map initialized successfully, Advanced Markers:', useAdvancedMarkers ? 'enabled' : 'disabled');
+            loadJobsOnMap();
+        } catch (error) {
+            console.error('Error initializing map:', error);
+            document.getElementById('map-loading').classList.add('d-none');
+            document.getElementById('map-error').classList.remove('d-none');
+            document.getElementById('error-text').textContent = 'Error initializing map: ' + error.message;
+        }
+    }
+
+    // Load Google Maps API with error handling
+    function loadGoogleMapsAPI() {
+        console.log('Loading Google Maps API...');
+        const script = document.createElement('script');
+        const apiKey = '{{ GOOGLE_MAP_API_KEY }}';
+
+        if (!apiKey || apiKey.includes('{{')) {
+            console.error('Google Maps API key is missing or not properly rendered');
+            document.getElementById('map-loading').classList.add('d-none');
+            document.getElementById('map-error').classList.remove('d-none');
+            document.getElementById('error-text').textContent = 'Google Maps API key is missing. Please contact support.';
+            return;
+        }
+
+        // Include both vector and marker libraries to support Advanced Markers
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&callback=initMap&libraries=places,geometry,marker&v=weekly`;
+        script.async = true;
+        script.defer = true;
+
+        script.onerror = function() {
+            console.error('Failed to load Google Maps API script');
+            document.getElementById('map-loading').classList.add('d-none');
+            document.getElementById('map-error').classList.remove('d-none');
+            document.getElementById('error-text').textContent = 'Failed to load Google Maps. This could be due to network issues or the API being blocked.';
+        };
+
+        document.head.appendChild(script);
+    }
+
+    function loadJobsOnMap() {
+        // Show loading indicator
+        document.getElementById('map-loading').classList.remove('d-none');
+
+        // Get available jobs via API
+        fetch("{% url 'courier:available_jobs_api' %}")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                // Hide loading indicator
+                document.getElementById('map-loading').classList.add('d-none');
+
+                if (!data.jobs || data.jobs.length === 0) {
+                    console.log('No jobs available');
+                    document.getElementById('no-jobs').classList.remove('d-none');
+                    return;
+                }
+
+                displayJobsOnMap(data.jobs);
+            })
+            .catch(error => {
+                document.getElementById('map-loading').classList.add('d-none');
+                document.getElementById('map-error').classList.remove('d-none');
+                document.getElementById('error-text').textContent = 'Error loading jobs. Please try again.';
+                console.error('Error fetching jobs:', error);
+            });
+    }
+
+    function displayJobsOnMap(jobs) {
+        // Clear existing markers
+        clearMapMarkers();
+
+        const bounds = new google.maps.LatLngBounds();
+
+        jobs.forEach(job => {
+            // Validate coordinates
+            const pickupLat = parseFloat(job.pickup_lat);
+            const pickupLng = parseFloat(job.pickup_lng);
+            const deliveryLat = parseFloat(job.delivery_lat);
+            const deliveryLng = parseFloat(job.delivery_lng);
+
+            // Check if coordinates are valid numbers and within valid ranges
+            if (isNaN(pickupLat) || isNaN(pickupLng) ||
+                pickupLat < -90 || pickupLat > 90 ||
+                pickupLng < -180 || pickupLng > 180) {
+                console.error('Invalid pickup coordinates for job:', job);
+                return;
+            }
+
+            const pickupPosition = { lat: pickupLat, lng: pickupLng };
+
+            // Calculate distance
+            let distance = 'N/A';
+            if (!isNaN(deliveryLat) && !isNaN(deliveryLng) &&
+                deliveryLat >= -90 && deliveryLat <= 90 &&
+                deliveryLng >= -180 && deliveryLng <= 180) {
+                try {
+                    const pickupLatLng = new google.maps.LatLng(pickupLat, pickupLng);
+                    const deliveryLatLng = new google.maps.LatLng(deliveryLat, deliveryLng);
+
+                    // Calculate distance in kilometers
+                    const distanceInMeters = google.maps.geometry.spherical.computeDistanceBetween(
+                        pickupLatLng, deliveryLatLng
+                    );
+
+                    // Convert to kilometers and format to 1 decimal place
+                    distance = (distanceInMeters / 1000).toFixed(1);
+                    console.log(`Calculated distance for job ${job.id}: ${distance} km`);
+                } catch (error) {
+                    console.error('Error calculating distance for job:', job, error);
+                }
+            } else {
+                console.warn('Invalid or missing delivery coordinates for job:', job);
+            }
+
+            // Use provided distance if valid, otherwise use calculated distance
+            job.distance = (job.distance && !isNaN(parseFloat(job.distance)) && parseFloat(job.distance) > 0)
+                ? parseFloat(job.distance).toFixed(1)
+                : distance;
+
+            let marker;
+            const markerOptions = { position: pickupPosition, map };
+
+            // Create a customized marker with more visual cues
+            if (useAdvancedMarkers && window.google.maps.marker && window.google.maps.marker.AdvancedMarkerElement) {
+                try {
+                    // Try to use Advanced Marker with enhanced appearance
+                    const pinBackground = new google.maps.marker.PinElement({
+                        background: "#1976D2",
+                        glyphColor: "#FFFFFF",
+                        borderColor: "#1565C0",
+                        glyph: "P",
+                    });
+
+                    marker = new google.maps.marker.AdvancedMarkerElement({
+                        position: pickupPosition,
+                        map: map,
+                        content: pinBackground.element,
+                        title: job.name || "Package pickup"
+                    });
+                } catch (error) {
+                    console.warn('Advanced Marker failed, falling back to standard marker:', error);
+                    marker = createStandardMarker(markerOptions);
+                }
+            } else {
+                marker = createStandardMarker(markerOptions);
+            }
+
+            markers.push(marker);
+            bounds.extend(pickupPosition);
+
+            const infoWindowContent = `
+                <div style="padding: 5px; max-width: 200px;">
+                    <div style="font-weight: bold; margin-bottom: 5px;">${job.name}</div>
+                    <div style="display: flex; align-items: center; font-size: 12px;">
+                        <i class="fas fa-road" style="margin-right: 5px;"></i> ${job.distance} Km
+                    </div>
+                </div>
+            `;
+
+            const infoWindow = new google.maps.InfoWindow({
+                content: infoWindowContent
+            });
+
+            infoWindows.push(infoWindow);
+
+            // Open infoWindow immediately
+            infoWindow.open(map, marker);
+
+            // Set up click listeners based on marker type
+            if (useAdvancedMarkers && window.google.maps.marker && window.google.maps.marker.AdvancedMarkerElement) {
+                marker.addListener("click", () => {
+                    infoWindows.forEach(iw => iw.close());
+                    infoWindow.open(map, marker);
+                    showJobDetails(job);
+                });
+            } else {
+                // Standard marker already has its listener from createStandardMarker
+                marker.addListener("click", () => {
+                    infoWindows.forEach(iw => iw.close());
+                    infoWindow.open(map, marker);
+                    showJobDetails(job);
+                });
+            }
+        });
+
+        if (jobs.length > 0) {
+            map.fitBounds(bounds);
+
+            // Adjust zoom for single job
+            if (jobs.length === 1) {
+                google.maps.event.addListenerOnce(map, 'bounds_changed', function() {
+                    if (map.getZoom() > 15) {
+                        map.setZoom(15);
+                    }
+                });
+            }
+        }
+
+        // Store current jobs list
+        window.currentJobs = jobs;
+    }
+
+    function createStandardMarker(options) {
+        return new google.maps.Marker({
+            ...options,
+            animation: google.maps.Animation.DROP,
+            icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                fillColor: '#4285F4',
+                fillOpacity: 1,
+                strokeColor: '#FFFFFF',
+                strokeWeight: 2,
+                scale: 8
+            }
+        });
+    }
+
+    function clearMapMarkers() {
+        // Clear existing markers
+        markers.forEach(marker => {
+            if (marker.setMap) {
+                marker.setMap(null);
+            }
+        });
+        markers = [];
+
+        // Close all info windows
+        infoWindows.forEach(infoWindow => {
+            infoWindow.close();
+        });
+        infoWindows = [];
+    }
+</script>
+
+<style>
+    .gm-ui-hover-effect {
+        display: none !important;
+    }
+    #map {
+        flex: 1;
+        position: relative;
+        height: 60vh;
+        min-height: 400px; /* Ensure minimum height */
+        width: 100%;
+        background-color: #f8f9fa; /* Light gray background while loading */
+    }
+
+    small {
+        font-size: 12px;
+        line-height: 1.2rem;
+    }
+
+    .card {
+        border: none;
+    }
+
+    #job-details {
+        display: none;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        margin-top: 10px;
+    }
+
+    #job-details:hover {
+        background-color: #f8f9fa;
+        transform: translateY(-2px);
+    }
+
+    .map-loading, .no-jobs {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: white;
+        padding: 15px;
+        border-radius: 5px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        z-index: 100;
+        text-align: center;
+    }
+
+    #map-error {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: white;
+        padding: 15px;
+        border-radius: 5px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        z-index: 100;
+        text-align: center;
+        color: #dc3545;
+    }
+</style>
+
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex flex-column h-100" style="padding-bottom: 60px">
+    <!-- Map loading indicator -->
+    <div id="map-loading" class="map-loading">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-2">Loading map...</p>
+    </div>
+
+    <!-- No jobs message -->
+    <div id="no-jobs" class="no-jobs d-none">
+        <i class="fas fa-exclamation-circle text-warning fa-2x mb-3"></i>
+        <p>No available jobs in your area.</p>
+        <button class="btn btn-sm btn-dark" onclick="window.location.reload()">
+            <i class="fas fa-sync-alt me-1"></i> Refresh
+        </button>
+    </div>
+
+    <!-- Error message -->
+    <div id="map-error" class="d-none">
+        <i class="fas fa-exclamation-triangle text-danger fa-2x mb-3"></i>
+        <p id="error-text">There was a problem loading the map.</p>
+        <button class="btn btn-sm btn-dark" onclick="window.location.reload()">
+            <i class="fas fa-sync-alt me-1"></i> Try Again
+        </button>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="job-details" class="card">
+        <div class="card-body p-2">
+            <div class="d-flex">
+                <img id="job-photo" class="rounded-3 me-3" width="50px" height="50px" alt="Job Image">
+                <div class="flex-grow-1">
+                    <b id="job-name"></b>
+                    <div class="d-flex">
+                        <div class="flex-grow-1 me-2">
+                            <small class="text-success">
+                                <i class="fas fa-car"></i> <span id="distance"></span> km
+                                <i class="fas fa-clock ms-2"></i> <span id="duration"></span> mins
+                            </small>
+                            <div class="d-flex align-items-center mt-2">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <small id="pickup-address" class="text-secondary ms-2"></small>
+                            </div>
+
+                            <div class="d-flex align-items-center mt-2">
+                                <i class="fas fa-flag-checkered"></i>
+                                <small id="delivery-address" class="text-secondary ms-2"></small>
+                            </div>
+                        </div>
+                        <h3>$<span id="price"></span></h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showJobDetails(job) {
+        console.log("Showing job details:", job);
+
+        // Get job details element and display it
+        const jobDetails = document.getElementById("job-details");
+        if (!jobDetails) return;
+
+        jobDetails.style.display = "block";
+
+        // Set basic job info
+        const jobNameElement = document.getElementById("job-name");
+        if (jobNameElement) jobNameElement.textContent = job.name || "Unnamed Job";
+
+        // Handle job photo - use fallback if not available
+        const jobPhoto = document.getElementById("job-photo");
+        if (jobPhoto) {
+            if (job.photo) {
+                jobPhoto.src = `/media/${job.photo}`;
+            } else {
+                jobPhoto.src = "{% static 'images/default-package.png' %}";
+            }
+        }
+
+        // Set addresses
+        const pickupAddress = document.getElementById("pickup-address");
+        const deliveryAddress = document.getElementById("delivery-address");
+        if (pickupAddress) pickupAddress.textContent = job.pickup_address || "Location not specified";
+        if (deliveryAddress) deliveryAddress.textContent = job.delivery_address || "Location not specified";
+
+        // Format and set numeric values with fallbacks
+        const durationElement = document.getElementById("duration");
+        const distanceElement = document.getElementById("distance");
+        const priceElement = document.getElementById("price");
+
+        if (durationElement) durationElement.textContent = job.duration ? parseFloat(job.duration).toFixed(0) : "N/A";
+        if (distanceElement) distanceElement.textContent = job.distance || "N/A";
+        if (priceElement) priceElement.textContent = job.price ? parseFloat(job.price).toFixed(2) : "0.00";
+
+        // Set click handler to navigate to job detail page
+        jobDetails.onclick = function() {
+            window.location.href = `/courier/jobs/available/${job.id}/`;
+        };
+
+        // Scroll to job details if needed
+        const detailsRect = jobDetails.getBoundingClientRect();
+        const isVisible = (detailsRect.top >= 0) &&
+                        (detailsRect.bottom <= window.innerHeight);
+
+        if (!isVisible) {
+            const topOffset = jobDetails.offsetTop - 20;
+            window.scrollTo({
+                top: topOffset,
+                behavior: 'smooth'
+            });
+        }
+    }
+
+    // Function to load jobs without page reload
+    function loadJobs() {
+        fetch('/courier/jobs/api/available/')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.jobs) {
+                    // Update map markers
+                    if (map && typeof displayJobsOnMap === 'function') {
+                        displayJobsOnMap(data.jobs);
+                    }
+
+                    // Show notification if there are new jobs
+                    checkForNewJobs(data.jobs);
+                }
+            })
+            .catch(error => {
+                console.error('Error loading jobs:', error);
+            });
+    }
+
+    // Check for new jobs by comparing with previous list
+    function checkForNewJobs(jobs) {
+        if (!window.currentJobs) {
+            window.currentJobs = jobs;
+            return;
+        }
+
+        // Find new jobs
+        const newJobs = jobs.filter(job => {
+            return !window.currentJobs.some(existingJob => existingJob.id === job.id);
+        });
+
+        if (newJobs.length > 0) {
+            // Play notification sound
+            const audio = new Audio('/static/audio/notification.mp3');
+            audio.play().catch(e => console.log('Audio play failed:', e));
+
+            // Show notification
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'alert alert-success alert-dismissible fade show';
+            alertDiv.innerHTML = `
+                <strong>${newJobs.length} New ${newJobs.length === 1 ? 'Job' : 'Jobs'} Available!</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            `;
+            const contentElement = document.querySelector('[id="content"]') || document.body;
+            contentElement.prepend(alertDiv);
+
+            // Remove after 5 seconds
+            setTimeout(() => {
+                if (alertDiv && alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+    }
+
+    // Set up periodic refresh
+    document.addEventListener('DOMContentLoaded', function() {
+        // Load the Maps API which will trigger the map initialization
+        loadGoogleMapsAPI();
+
+        // Initial load after a short delay to ensure map is initialized
+        setTimeout(loadJobs, 1000);
+
+        // Refresh every 30 seconds
+        setInterval(loadJobs, 30000);
+    });
+
+    // Handle Firebase messaging if available
+    if (typeof messaging !== 'undefined') {
+        messaging.onMessage((payload) => {
+            console.log("Received message:", payload);
+            window.location.reload();
+        });
+    }
+</script>
+
+{% include 'courier/bottom_tabs.html' %}
+{% endblock %}

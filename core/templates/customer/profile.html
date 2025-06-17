@@ -1,0 +1,338 @@
+{% extends 'customer/base.html' %}
+{% load django_bootstrap5 %}
+
+{% block head %}
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth-compat.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+{% endblock %}
+
+{% block main %}
+
+<style>
+    .navigation-menu, .profile-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .profile-card:hover {
+        /* transform: translateY(-10px); */
+        box-shadow: 0 20px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .section-icon {
+        font-size: 1.2rem;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #f8f9fa;
+        border-radius: 8px;
+        margin-right: 10px;
+    }
+
+    .alert-icon {
+        font-size: 1.5rem;
+        margin-right: 1rem;
+    }
+
+    .alert-success i.alert-icon {
+        color: #0f5132;
+    }
+
+    .alert-warning i.alert-icon {
+        color: #664d03;
+    }
+
+    .card {
+        border: none;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border-radius: 10px;
+    }
+
+    /* Responsive form improvements */
+    @media (max-width: 576px) {
+        .card-body {
+            padding: 1rem;
+        }
+
+        .btn {
+            width: 100%;
+            margin-top: 0.5rem;
+        }
+
+        .input-group {
+            flex-direction: column;
+        }
+
+        .input-group > .form-control {
+            width: 100%;
+            border-radius: 0.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .input-group > .btn {
+            border-radius: 0.25rem;
+        }
+    }
+
+    /* Only use on larger screens */
+    @media (min-width: 576px) {
+        .input-group > .btn {
+            min-width: 120px;
+        }
+    }
+</style>
+
+<!-- Basic Information -->
+<div class="d-flex align-items-center mb-3">
+    <div class="section-icon">
+        <i class="fas fa-id-card text-black me-2"></i>
+    </div>
+    <h5 class="mb-0 fw-bold">Basic Information</h5>
+</div>
+<div class="card bg-white mt-2 mb-4">
+    <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% bootstrap_form user_form %}
+            {% bootstrap_form customer_form %}
+            <input type="hidden" name="action" value="update_profile">
+            <button type="submit" class="btn btn-dark">Save</button>
+        </form>
+    </div>
+</div>
+
+<!-- Password -->
+<div class="d-flex align-items-center mb-3">
+    <div class="section-icon">
+    <i class="fas fa-lock text-black me-2 custom"></i>
+    </div>
+    <h5 class="mb-0 fw-bold">Change Password</h5>
+</div>
+<div class="card bg-white mt-2 mb-4">
+    <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% bootstrap_form password_form %}
+            <input type="hidden" name="action" value="update_password">
+            <button type="submit" class="btn btn-dark">Save</button>
+        </form>
+    </div>
+</div>
+
+<!-- Phone Number -->
+<div class="d-flex align-items-center mb-3">
+    <div class="section-icon">
+    <i class="fas fa-mobile-alt text-black me-2 custom"></i>
+    </div>
+    <h5 class="mb-0 text-secondary fw-bold">Phone Number</h5>
+</div>
+<div class="card bg-white mt-2 mb-4">
+    <div class="card-body">
+        <!-- Status messages -->
+        <div id="phone-status" class="alert d-none mb-3"></div>
+
+        <!-- reCAPTCHA -->
+        <div id="recaptcha-container"></div>
+
+        <!-- Phone Number Verification Status -->
+        <div class="alert {% if request.user.customer.phone_number %}alert-success{% else %}alert-warning{% endif %} d-flex align-items-center mb-3" role="alert">
+            <i class="fas {% if request.user.customer.phone_number %}fa-check-circle{% else %}fa-exclamation-triangle{% endif %} alert-icon"></i>
+            <!-- <div class="me-3">
+                {% if request.user.customer.phone_number %}
+                <i class="fas fa-check-circle fa-lg custom2"></i>
+                {% else %}
+                <i class="fas fa-exclamation-triangle fa-lg custom2"></i>
+                {% endif %}
+            </div> -->
+            <div>
+                <h5 class="alert-heading mb-1">
+                    {% if request.user.customer.phone_number %}
+                    Phone number verified
+                    {% else %}
+                    Phone verification required
+                    {% endif %}
+                </h5>
+                <p class="mb-0 small">
+                    {% if request.user.customer.phone_number %}
+                    Your account is secured with phone number: <strong>{{ request.user.customer.phone_number }}</strong>
+                    {% else %}
+                    Please verify your phone number to enhance account security.
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <!-- Get Code (hidden [by default])-->
+        <div id="get-code" class="input-group mb-3 {% if request.user.customer.phone_number %} d-none {% endif %}">
+            <input type="tel" class="form-control" placeholder="Your Phone Number">
+            <button class="btn btn-dark" type="button">Send Code</button>
+        </div>
+
+        <!-- Verify Code (hidden [by default])-->
+        <div id="verify-code" class="input-group mb-3 d-none">
+            <input type="text" class="form-control" placeholder="Verification Code">
+            <button class="btn btn-dark" type="button">Verify Code</button>
+        </div>
+
+        <!-- Change Phone -->
+        <div id="change-phone" class="input-group mb-3 {% if not request.user.customer.phone_number %} d-none {% endif %}">
+            <input type="text" class="form-control" disabled value="{{ request.user.customer.phone_number }}">
+            <button class="btn btn-dark" type="button">Change</button>
+        </div>
+    </div>
+</div>
+
+<!-- Become a Courier -->
+<div class="card border-0 rounded-4 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between">
+            <div>
+                <h5 class="card-title mb-2">Become a Courier</h5>
+                <p class="text-muted mb-0">Earn money delivering packages in your area</p>
+            </div>
+            <a href="{% url 'customer:become_courier' %}" class="btn btn-success">Get Started</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const firebaseConfig = {
+            apiKey: "{{ firebase_api_key }}", // Will be passed from views.py
+            authDomain: "deliverease-4c8c4.firebaseapp.com",
+            projectId: "deliverease-4c8c4",
+            storageBucket: "deliverease-4c8c4.firebasestorage.app",
+            messagingSenderId: "225064581360",
+            appId: "1:225064581360:web:6a6243756609bf78ee2a35"
+        };
+
+        // Initialize Firebase
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+
+        // Get Firebase Auth instance
+        const auth = firebase.auth();
+
+        // Show status message
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('phone-status');
+            statusEl.textContent = message;
+            statusEl.className = `alert alert-${type} mb-3`;
+        }
+
+        // Hide status message
+        function hideStatus() {
+            document.getElementById('phone-status').className = 'alert d-none mb-3';
+        }
+
+        function onVerify(idToken) {
+            var form = document.createElement("form");
+            form.method = "POST";
+            form.style.display = 'none';
+
+            var element1 = document.createElement("input");
+            element1.type = "hidden";
+            element1.name = "id_token";
+            element1.value = idToken;
+            form.appendChild(element1);
+
+            var element2 = document.createElement("input");
+            element2.type = "hidden";
+            element2.name = "action";
+            element2.value = "update_phone";
+            form.appendChild(element2);
+
+            var element3 = document.createElement("input");
+            element3.type="hidden";
+            element3.name = "csrfmiddlewaretoken";
+            element3.value = "{{ csrf_token }}";
+            form.appendChild(element3);
+
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        // Initialize reCAPTCHA
+        window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+            'size': 'invisible', // Change to 'normal' if you want to show it
+            'callback': function (response) {
+                console.log("Recaptcha resolved:", response);
+            },
+            'expired-callback': function () {
+                showStatus("Recaptcha expired. Please try again.", "warning");
+            }
+        });
+
+        window.recaptchaVerifier.render().then(function (widgetId) {
+            window.recaptchaWidgetId = widgetId;
+        });
+
+        $("#get-code button").on('click', function () {
+            const phoneNumber = $("#get-code input").val();
+
+            if (!phoneNumber) {
+                showStatus("Please enter a valid phone number", "danger");
+                return;
+            }
+
+            hideStatus();
+            showStatus("Sending verification code...", "info");
+
+            // Reset recaptcha
+            grecaptcha.reset(window.recaptchaWidgetId);
+
+            auth.signInWithPhoneNumber(phoneNumber, window.recaptchaVerifier)
+                .then((confirmationResult) => {
+                    window.confirmationResult = confirmationResult;
+                    showStatus("Verification code sent! Please check your phone.", "success");
+
+                    $("#get-code").addClass("d-none");
+                    $("#verify-code").removeClass("d-none");
+                })
+                .catch((error) => {
+                    console.error("Error sending SMS:", error.message);
+                    alert(error.message);
+                });
+        });
+
+        // Verify code button click handler
+        $("#verify-code button").on('click', function () {
+            const code = $("#verify-code input").val();
+
+            if (!code) {
+                showStatus("Please enter the verification code", "danger");
+                return;
+            }
+
+            hideStatus();
+            showStatus("Verifying code...", "info");
+
+            window.confirmationResult.confirm(code)
+                .then((result) => {
+                    const user = result.user;
+                    showStatus("Phone number verified successfully!", "success");
+
+                    user.getIdToken().then(function (idToken) {
+                        console.log("ID Token:", idToken);
+                        setTimeout(() => onVerify(idToken), 1000);
+                    });
+                })
+                .catch((error) => {
+                    console.error("Error verifying code:", error.message);
+                    showStatus("Error verifying code: " + error.message, "danger");
+                });
+        });
+
+        // Change phone button click handler
+        $("#change-phone button").on('click', function () {
+            $("#change-phone").addClass("d-none");
+            $("#get-code").removeClass("d-none");
+            $("#get-code input").val("");
+            hideStatus();
+        });
+    });
+</script>
+{% endblock %}

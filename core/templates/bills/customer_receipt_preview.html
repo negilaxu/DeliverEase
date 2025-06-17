@@ -1,0 +1,80 @@
+{% extends 'bills/receipt_preview_base.html' %}
+
+{% block receipt_content %}
+<div class="receipt">
+    <div class="text-center mb-4">
+        <h2 class="mb-0">DeliverEase</h2>
+        <p>Customer Receipt</p>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-6">
+            <strong>Receipt #:</strong> {{ job.id }}<br>
+            <strong>Date:</strong> {{ today|date:"F j, Y" }}<br>
+            <strong>Status:</strong> <span class="badge bg-success">Completed</span>
+        </div>
+        <div class="col-6 text-end">
+            <strong>Customer:</strong> {{ job.customer.user.get_full_name }}<br>
+            <strong>Email:</strong> {{ job.customer.user.email }}
+        </div>
+    </div>
+
+    <hr>
+
+    <div class="row mb-3">
+        <div class="col-6">
+            <h5>Pickup Details</h5>
+            <p>
+                {{ job.pickup_name }}<br>
+                {{ job.pickup_address }}<br>
+                Phone: {{ job.pickup_phone }}
+            </p>
+        </div>
+        <div class="col-6">
+            <h5>Delivery Details</h5>
+            <p>
+                {{ job.delivery_name }}<br>
+                {{ job.delivery_address }}<br>
+                Phone: {{ job.delivery_phone }}
+            </p>
+        </div>
+    </div>
+
+    <div class="mb-4">
+        <h5>Package Details</h5>
+        <p>
+            <strong>Description:</strong> {{ job.description }}<br>
+            <strong>Size:</strong> {{ job.get_size_display }}<br>
+            <strong>Quantity:</strong> {{ job.quantity }}
+        </p>
+    </div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Service</th>
+                <th class="text-end">Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Delivery Distance</td>
+                <td class="text-end">{{ job.distance }} km</td>
+            </tr>
+            <tr>
+                <td>Delivery Time</td>
+                <td class="text-end">{{ job.duration }} mins</td>
+            </tr>
+            <tr>
+                <td><strong>Total</strong></td>
+                <td class="text-end"><strong>${{ job.price|floatformat:2 }}</strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="mt-4 text-center">
+        <p>Thank you for choosing DeliverEase!</p>
+        <p class="text-muted small">If you have any questions about this receipt, please contact support@deliverease.com</p>
+    </div>
+</div>
+{% endblock %}

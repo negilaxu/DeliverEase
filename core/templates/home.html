@@ -1,0 +1,556 @@
+{% extends 'base.html'%}
+{% load static %}
+{% load django_bootstrap5 %}
+
+{% block head %}
+<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+
+<style>
+    .hero-section{
+        background: linear-gradient(120deg, #79beef, #cfe2ff);
+        color: white;
+        position: relative;
+        z-index: 1;
+        padding-bottom: 80px;
+        margin-bottom: 0
+    }
+
+    .hero-section h1 {
+        font-size: 3rem;
+        font-size: clamp(1.5rem, 5vw, 3.5rem);
+        line-height: 1.2;
+    }
+
+    @media (max-width: 576px) {
+        .hero-section h1 {
+            padding-top: 1rem;
+            font-size: 2.5rem;
+        }
+        .btn {
+            margin-bottom: 1rem;
+        }
+    }
+
+    @media (min-width: 992px) {
+        .hero-section h1 {
+            font-size: 3rem;
+        }
+    }
+
+    .icon-container {
+        width: 70px;
+        height: 70px;
+        transition: transform 0.3s ease;
+    }
+
+    .card:hover .icon-container {
+        transform: scale(1.1);
+    }
+
+    .transform-diagonal {
+        transform: translate(30%, -30%);
+        z-index: 0;
+    }
+
+    .rounded-4 {
+        border-radius: 1rem;
+    }
+
+    /* Enhanced button style */
+    .btn-modern {
+        padding: 0.75rem 1.5rem;
+        font-weight: 500;
+        position: relative;
+        overflow: hidden;
+        z-index: 1;
+        transition: all 0.3s ease;
+    }
+
+    .btn-modern:hover {
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+
+    /* Make sure icons match the design */
+    .icon-bounce {
+        font-size: 1.75rem;
+        transition: transform 0.3s ease;
+    }
+
+    .card {
+        transition: transform 0.4s cubic-bezier(0.165, 0.84, 0.44, 1),
+                    box-shadow 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+    }
+
+    .card:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 20px 30px rgba(0, 0, 0, 0.1);
+    }
+
+    .card:hover .icon-bounce {
+        transform: scale(1.2);
+        color: #0d6efd !important;
+    }
+
+    .card-title {
+        font-size: 1.25rem;
+    }
+
+    .card-text {
+        font-size: 0.95rem;
+    }
+
+    .fa {
+        font-size: 2.5rem;
+        transition: color 0.3s ease;
+    }
+
+    .fa:hover {
+        color: #007bff;
+    }
+
+    .btn-modern:after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 0;
+        background: rgba(255,255,255,0.2);
+        transition: all 0.3s ease;
+        z-index: -1;
+    }
+
+    .btn-modern:hover:after {
+        height: 100%;
+    }
+
+    .cta-custom {
+	background: #F2F4F6;
+	clip-path: polygon(0 11%, 100% 0%, 100% 100%, 0 100%);
+    }
+
+    /* Add missing gradient definition */
+    .bg-gradient-primary {
+        background: linear-gradient(135deg, #4361ee 0%, #4cc9f0 100%);
+    }
+
+    /* Fix process timeline */
+    .process-timeline {
+        position: relative;
+        padding: 20px 0;
+    }
+
+    .process-step {
+        position: relative;
+        z-index: 2;
+    }
+
+    /* Improve connecting line */
+    .timeline-connector {
+        position: absolute;
+        top: 70px;
+        left: 16.5%;
+        right: 16.5%;
+        height: 4px;
+        background: linear-gradient(90deg, #4361ee 0%, #3f37c9 50%, #4cc9f0 100%);
+        z-index: 0;
+    }
+
+    /* Ensure proper icon display */
+    .process-icon-wrapper {
+        height: 100px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Section clip path styles for transitions */
+    .clip-bottom-hero {
+        clip-path: polygon(0 0, 100% 0, 100% 98%, 0 100%);
+
+    }
+
+    /* Add z-index to ensure proper stacking */
+    section, .container-section {
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Additional animation classes */
+    .animate-on-scroll {
+        opacity: 0;
+        transform: translateY(30px);
+        transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+    }
+
+    .animate-active {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    /* Section animation effects */
+    .section-visible .section-title-underline:after {
+        width: 80px;
+    }
+
+    .section-title-underline:after {
+        content: '';
+        display: block;
+        width: 0;
+        height: 3px;
+        background: #4361ee;
+        margin: 10px auto 0;
+        transition: width 1s ease-out 0.2s;
+    }
+
+    /* Staggered animation delays */
+    .stagger-item:nth-child(1) { transition-delay: 0s; }
+    .stagger-item:nth-child(2) { transition-delay: 0.1s; }
+    .stagger-item:nth-child(3) { transition-delay: 0.2s; }
+    .stagger-item:nth-child(4) { transition-delay: 0.3s; }
+    .stagger-item:nth-child(5) { transition-delay: 0.4s; }
+
+    .section-transition {
+        position: relative;
+        z-index: 2;
+    }
+
+    /* Ensure proper mobile display */
+    @media (max-width: 991px) {
+        .timeline-connector {
+            display: none;
+        }
+        .process-step {
+            margin-bottom: 3rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section text-white py-4 mb-4 clip-bottom-hero">
+    <div class="container pt-2 pb-4 py-lg-5" data-aos="fade-up" data-aos-delay="100">
+        <div class="row align-items-center">
+            <div class="col-lg-6">
+                <span class="badge bg-dark text-white px-3 py-2 mb-3 rounded-pill">Crowdsourced Delivery</span>
+                <h1 class="fw-bold mb-4 text-dark">Revolutionizing Delivery with Crowdsourcing</h1>
+                <p class="lead mb-4 text-dark">Join our network of local deliverers and get your packages delivered faster and cheaper than ever before.</p>
+                <a href="/sign-up/" class="btn btn-outline-dark btn-lg me-2 shadow">Get Started</a>
+                <a href="#how-it-works" class="btn btn-outline-dark btn-lg px-4 align-items-center" aria-label="Learn how DeliverEase works">How it Works <i class="fas fa-arrow-right ms-2"></i></a>
+            </div>
+            <div class="col-lg-6">
+                <img src="https://i.imgur.com/89UWNrw.png" alt="Delivery Illustration" class="img-fluid rounded shadow-lg">
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Cards Section With Modern Design -->
+<div class="section-transition">
+<div class="container pt-2 pb-3">
+    <div class="row justify-content-center mb-4">
+        <div class="col-lg-8 text-center">
+        <span class="badge bg-dark text-white px-3 py-2 mb-3 rounded-pill">Choose Your Role</span>
+        <h2 class="fw-bold mb-3">Join DeliverEase Today</h2>
+        <p class="text-muted">Select the option that best fits your needs</p>
+    </div>
+    </div>
+
+    <div class="row">
+        <!-- Customer Card -->
+        <div class="col-lg-6 mb-4" data-aos="fade-up" data-aos-delay="100">
+        <div class="card border-0 h-100 shadow-lg rounded-4 position-relative overflow-hidden">
+            <!-- Background shape element -->
+            <div class="position-absolute top-0 end-0 w-50 h-50 bg-primary opacity-10 rounded-circle transform-diagonal"></div>
+
+            <div class="card-body p-4 p-lg-5">
+            <!-- Icon with improved styling -->
+            <div class="icon-container mb-4 d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 rounded-circle p-3">
+                <i class="fas fa-user fa-2x text-primary icon-bounce"></i>
+            </div>
+
+            <h3 class="card-title fw-bold mb-3">For Customers</h3>
+            <p class="card-text text-muted mb-4">Access fast and reliable delivery services tailored to your needs. Schedule pickups with just a few clicks.</p>
+
+            <!-- Feature list -->
+            <ul class="list-unstyled mb-4">
+            <li class="mb-2 d-flex align-items-center">
+                <i class="fas fa-check-circle text-primary me-2"></i>
+                <span>Fast local deliveries</span>
+            </li>
+            <li class="mb-2 d-flex align-items-center">
+                <i class="fas fa-check-circle text-primary me-2"></i>
+                <span>Real-time package tracking</span>
+            </li>
+            <li class="mb-2 d-flex align-items-center">
+                <i class="fas fa-check-circle text-primary me-2"></i>
+                <span>Secure payment options</span>
+            </li>
+            </ul>
+
+            <a href="{% url 'customer:home' %}" class="btn btn-primary btn-lg w-100 btn-modern">
+            Join as Customer
+            <i class="fas fa-arrow-right ms-2"></i>
+            </a>
+        </div>
+        </div>
+    </div>
+
+        <!-- Courier Card -->
+        <div class="col-lg-6 mb-4" data-aos="fade-up" data-aos-delay="200">
+        <div class="card border-0 h-100 shadow-lg rounded-4 position-relative overflow-hidden">
+            <!-- Background shape element -->
+            <div class="position-absolute top-0 end-0 w-50 h-50 bg-success opacity-10 rounded-circle transform-diagonal"></div>
+
+            <div class="card-body p-4 p-lg-5">
+            <!-- Icon with improved styling -->
+            <div class="icon-container mb-4 d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 rounded-circle p-3">
+                <i class="fas fa-truck fa-2x text-success icon-bounce"></i>
+            </div>
+
+            <h3 class="card-title fw-bold mb-3">For Couriers</h3>
+            <p class="card-text text-muted mb-4">Join our network and earn by delivering packages in your area. Choose when and where you work.</p>
+
+            <!-- Feature list -->
+            <ul class="list-unstyled mb-4">
+                <li class="mb-2 d-flex align-items-center">
+                <i class="fas fa-check-circle text-success me-2"></i>
+                <span>Flexible working hours</span>
+                </li>
+                <li class="mb-2 d-flex align-items-center">
+                <i class="fas fa-check-circle text-success me-2"></i>
+                <span>Competitive pay rates</span>
+                </li>
+                <li class="mb-2 d-flex align-items-center">
+                <i class="fas fa-check-circle text-success me-2"></i>
+                <span>Weekly payouts</span>
+                </li>
+            </ul>
+
+            <a href="{% url 'courier:home' %}" class="btn btn-success btn-lg w-100 btn-modern">
+                Join as Courier
+                <i class="fas fa-arrow-right ms-2"></i>
+            </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- How it Works -->
+<section class="py-5" id="how-it-works">
+    <div class="container py-5">
+        <!-- Heading with badge -->
+        <div class="row justify-content-center mb-5">
+            <div class="col-lg-6 text-center">
+                <span class="badge bg-dark text-white px-3 py-2 mb-3 rounded-pill animate-on-scroll">Simple Process</span>
+                <h2 class="fw-bold mb-4 display-5 section-title-underline animate-on-scroll">How It Works</h2>
+                <p class="text-muted lead animate-on-scroll">Our simple 3-step process makes delivery easier than ever</p>
+            </div>
+        </div>
+
+        <!-- Enhanced timeline with icons and better visual indicators -->
+        <div class="row">
+            <div class="col-12">
+                <div class="position-relative process-timeline">
+                    <!-- Improved visual connecting line -->
+                    <div class="timeline-connector d-none d-lg-block"></div>
+
+                    <div class="row">
+                        <!-- Step 1: Enhanced with icon and animation -->
+                        <div class="col-lg-4 mb-5 mb-lg-0 stagger-item animate-on-scroll">
+                            <div class="process-step text-center position-relative">
+                                <div class="process-icon-wrapper mb-4">
+                                    <div class="process-number d-flex align-items-center justify-content-center bg-gradient-primary text-white rounded-circle mx-auto"
+                                        style="width: 80px; height: 80px; font-size: 2rem; font-weight: bold; box-shadow: 0 10px 20px rgba(67, 97, 238, 0.3); position: relative; z-index: 1;">
+                                        <i class="fas fa-clipboard-list"></i>
+                                    </div>
+                                </div>
+                                <div class="px-4">
+                                    <h3 class="mt-4 fw-bold">Post Delivery</h3>
+                                    <p class="text-muted">Enter pickup and delivery details in our website. Set your preferences and get an instant quote.</p>
+                                    <div class="mt-4">
+                                        <span class="badge bg-light text-primary p-2">Easy to Use</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 2 -->
+                        <div class="col-lg-4 mb-5 mb-lg-0" data-aos="fade-up" data-aos-delay="200">
+                            <div class="process-step text-center position-relative">
+                                <div class="process-icon-wrapper mb-4">
+                                    <div class="process-number d-flex align-items-center justify-content-center bg-gradient-primary text-white rounded-circle mx-auto"
+                                        style="width: 80px; height: 80px; font-size: 2rem; font-weight: bold; box-shadow: 0 10px 20px rgba(67, 97, 238, 0.3); position: relative; z-index: 1;">
+                                        <i class="fas fa-exchange-alt"></i>
+                                    </div>
+                                </div>
+                                <div class="px-4">
+                                    <h3 class="mt-4 fw-bold">Get Matched</h3>
+                                    <p class="text-muted">Our system finds the courier for your job based on location and availability.</p>
+                                    <div class="mt-4">
+                                        <span class="badge bg-light text-primary p-2">Smart Matching</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 3 -->
+                        <div class="col-lg-4" data-aos="fade-up" data-aos-delay="300">
+                            <div class="process-step text-center position-relative">
+                                <div class="process-icon-wrapper mb-4">
+                                    <div class="process-number d-flex align-items-center justify-content-center bg-gradient-primary text-white rounded-circle mx-auto"
+                                        style="width: 80px; height: 80px; font-size: 2rem; font-weight: bold; box-shadow: 0 10px 20px rgba(67, 97, 238, 0.3); position: relative; z-index: 1;">
+                                        <i class="fas fa-map-marked-alt"></i>
+                                    </div>
+                                </div>
+                                <div class="px-4">
+                                    <h3 class="mt-4 fw-bold">Track & Receive</h3>
+                                    <p class="text-muted">Follow your package in real-time until delivery. Get notifications and proof of delivery photos.</p>
+                                    <div class="mt-4">
+                                        <span class="badge bg-light text-primary p-2">Real-time Updates</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Testimonials Section -->
+<div class="container py-5">
+    <div class="row justify-content-center mb-5">
+        <div class="col-lg-6 text-center">
+            <h2 class="fw-bold mb-4 section-title-underline">Loved by Our Customers</h2>
+            <p class="text-muted">Don't take our word for it - hear what our customers have to say.</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-4 mb-4 stagger-item animate-on-scroll" data-aos="fade-up" data-aos-delay="100">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <div class="d-flex mb-3">
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                    </div>
+                    <p class="card-text">"DeliverEase is the best delivery service I've ever used. Fast, reliable and transparent!"</p>
+                    <div class="d-flex align-items-center mt-3">
+                        <img src="https://randomuser.me/api/portraits/men/32.jpg" class="rounded-circle" width="50" height="50" alt="Sundar">
+                        <div class="ms-3">
+                            <h6 class="mb-0">Sundar Singh</h6>
+                            <small class="text-muted">Customer since 2024</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4 stagger-item" data-aos="fade-up" data-aos-delay="100">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <div class="d-flex mb-3">
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                    </div>
+                    <p class="card-text">"Excellent service! My packages always arrive on time."</p>
+                    <div class="d-flex align-items-center mt-3">
+                        <img src="https://randomuser.me/api/portraits/men/41.jpg" class="rounded-circle" width="50" height="50" alt="Satya">
+                        <div class="ms-3">
+                            <h6 class="mb-0">Satya</h6>
+                            <small class="text-muted">Customer since 2025</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4 stagger-item" data-aos="fade-up" data-aos-delay="100">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <div class="d-flex mb-3">
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                        <i class="fas fa-star text-warning"></i>
+                    </div>
+                    <p class="card-text">"Fast, reliable, and great customer service. Couldn't ask for more."</p>
+                    <div class="d-flex align-items-center mt-3">
+                        <img src="https://randomuser.me/api/portraits/men/36.jpg" class="rounded-circle" width="50" height="50" alt="Mohit">
+                        <div class="ms-3">
+                            <h6 class="mb-0">Mohit Rawat</h6>
+                            <small class="text-muted">Customer since 2025</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- CTA Section -->
+<section class="py-5 bg-secondary-subtle section mt-4 mb-0 cta-custom">
+    <div class="container text-center py-4">
+        <h2 class="fw-bold mb-4 animate-on-scroll" data-aos="zoom-in">Ready to Experience Faster Deliveries?</h2>
+        <p class="lead mb-4 animate-on-scroll" data-aos="fade-up" data-aos-delay="100">Join thousands of satisfied customers and deliverers today.</p>
+        <div class="animate-on-scroll" data-aos="fade-up" data-aos-delay="200">
+            <a href="/sign-up/" class="btn btn-primary btn-lg px-4 me-2 btn-modern">Sign Up</a>
+            <a href="/sign-in/" class="btn btn-outline-primary btn-lg px-4 btn-modern">Login</a>
+        </div>
+    </div>
+</section>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize AOS
+        AOS.init({
+            duration: 800,
+            easing: 'ease-in-out',
+            once: false,
+            mirror: true,
+            anchorPlacement: 'top-bottom',
+            offset: 120,
+            disable: 'mobile',
+        });
+
+        // Track section visibility for custom animations
+        const sections = document.querySelectorAll('section, .container-section');
+
+        // Intersection Observer for tracking when sections enter viewport
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                // If section is visible
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('section-visible');
+
+                    // Find elements to animate within this section
+                    const animatedElements = entry.target.querySelectorAll('.animate-on-scroll');
+                    animatedElements.forEach((el, index) => {
+                        setTimeout(() => {
+                            el.classList.add('animate-active');
+                        }, 150 * index); // Staggered animation
+                    });
+                }
+            });
+        }, { threshold: 0.15 }); // 15% of the section must be visible
+
+        // Observe all sections
+        sections.forEach(section => {
+            observer.observe(section);
+        });
+    });
+</script>
+
+{%endblock%}

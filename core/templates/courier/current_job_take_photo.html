@@ -1,0 +1,614 @@
+{% extends 'courier/base.html' %}
+{% load static %}
+
+{% block head %}
+
+<style>
+    body {
+        background-color: black;
+        min-height: 100vh;
+        margin: 0;
+    }
+
+    .btn-back {
+        position: fixed;
+        top: 20px;
+        left: 20px;
+        z-index: 100;
+    }
+
+    .buttons {
+        position: fixed;
+        bottom: 20px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        padding: 10px;
+        z-index: 100;
+        width: 100%;
+    }
+
+    #take-photo-step {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    #webcam {
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        background: #222;
+        display: block;
+    }
+
+    #upload-step {
+        height: 100vh;
+        width: 100vw;
+        display: none;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background-color: #000;
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 200;
+    }
+
+    #photo {
+        max-width: 100vw;
+        max-height: 70vh;
+        margin-bottom: 20px;
+        object-fit: contain;
+        display: block;
+    }
+
+    #camera-loading {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 1000;
+        text-align: center;
+        background-color: rgba(0, 0, 0, 0.7);
+        padding: 20px;
+        border-radius: 8px;
+        color: white;
+        min-width: 220px;
+    }
+
+    .alert {
+        border-radius: 8px;
+    }
+
+    /* Responsive fix for small screens */
+    @media (max-width: 576px) {
+        #webcam, #photo {
+            max-width: 100vw;
+            max-height: 50vh;
+        }
+        #take-photo-step, #upload-step {
+            height: 100vh;
+        }
+    }
+</style>
+
+<script src="{% static 'js/webcam-easy.min.js' %}"></script>
+
+{% endblock %}
+
+{% block content %}
+
+<div id="upload-step">
+    <img id="photo">
+    <div class="buttons">
+        <a id="retake-button" class="btn btn-light" href="javascript:void(0)" onclick="retake_photo()">Retake</a>
+        <a id="upload-button" class="btn btn-dark" href="javascript:void(0)" onclick="upload_photo()">Upload {% if job.status == 'picking' %}Pickup{% else %}Drop-Off{% endif %}Photo</a>
+    </div>
+</div>
+
+<div id="take-photo-step">
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="canvas" class="d-none"></canvas>
+
+    <a href="{% url 'courier:current_job' %}" class="btn-back">
+        <i class="fas fa-chevron-left text-light"></i>
+    </a>
+
+    <div class="buttons">
+        <a href="javascript:void(0)" onclick="take_photo()" class="btn btn-dark" aria-label="Take Pickup Photo">
+            Take {% if job.status == 'picking' %}Pickup{% else %}Drop-Off{% endif %}Photo
+        </a>
+    </div>
+
+    <div id="camera-loading" class="camera-loading">
+        <div class="spinner-border text-light mb-2" role="status"></div>
+        <div class="text-white mb-1">Starting camera...</div>
+        <small class="text-white-50">This may take a few moments</small>
+    </div>
+</div>
+
+<script>
+    if (location.protocol !== 'http:' && location.hostname !== 'localhost') {
+    document.body.innerHTML = `
+        <div class="d-flex justify-content-center align-items-center" style="height:100vh; background:black;">
+            <div class="alert alert-danger text-center" style="max-width:400px;">
+                <h4 class="alert-heading">Camera Not Available</h4>
+                <p>This page must be loaded over <strong>HTTPS</strong> for camera access.<br>
+                Please use a secure connection.</p>
+            </div>
+        </div>
+    `;
+    throw new Error("Camera access requires HTTPS.");
+    }
+
+    // Define global elements
+    const webcamElement = document.getElementById('webcam');
+    const canvasElement = document.getElementById('canvas');
+    const loadingElement = document.getElementById('camera-loading');
+
+    // Initialize when page is ready
+    document.addEventListener('DOMContentLoaded', function() {
+    // Start camera initialization after checking location permissions
+    if (typeof locationManager !== 'undefined' && locationManager.requestPermissionOnce) {
+        locationManager.requestPermissionOnce(function(granted) {
+            initializeCamera();
+        });
+    } else {
+        initializeCamera();
+    }
+});
+
+    // Improved direct camera access without relying on WebcamEasy for initialization
+    function initializeCamera() {
+        console.log("Starting camera initialization...");
+
+        // Clear previous streams if any
+        if (window.currentStream) {
+            window.currentStream.getTracks().forEach(track => track.stop());
+            window.currentStream = null;
+        }
+
+        if (webcamElement.srcObject) {
+            webcamElement.srcObject.getTracks().forEach(track => track.stop());
+            webcamElement.srcObject = null;
+        }
+
+        // Reset camera state
+        window.webcamReady = false;
+
+        // Define constraints for the camera
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const preferredFacingMode = isMobile ? 'environment' : 'user';
+
+        const constraints = {
+            audio: false,
+            video: {
+                facingMode: preferredFacingMode,
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            }
+        };
+
+        // Set timeout in case camera access takes too long
+        const cameraTimeout = setTimeout(() => {
+            if (!window.webcamReady) {
+                console.error("Camera initialization timed out after 15 seconds");
+                handleCameraError({ name: "TimeoutError", message: "Camera access timed out. Please reload and try again." });
+            }
+        }, 15000);
+
+        // Try to access the camera directly via getUserMedia
+        console.log("Requesting camera access with constraints:", constraints);
+        navigator.mediaDevices.getUserMedia(constraints)
+            .then(stream => {
+                console.log("Successfully accessed camera");
+                window.currentStream = stream;
+
+                // Set stream to video element
+                webcamElement.srcObject = stream;
+                webcamElement.muted = true;
+                webcamElement.playsInline = true;
+
+                // Play video and check if it's ready
+                webcamElement.play()
+                    .then(() => {
+                        // Start checking if video has dimensions
+                        checkVideoIsPLaying(preferredFacingMode, cameraTimeout);
+                    })
+                    .catch(error => {
+                        console.error("Error playing video:", error);
+                        handleCameraError(error);
+                    });
+            })
+            .catch(error => {
+                console.error("Error accessing camera:", error.name, error.message);
+
+                // Try with opposite camera if initial access fails
+                const alternateFacingMode = preferredFacingMode === 'environment' ? 'user' : 'environment';
+                console.log(`Trying alternate camera (${alternateFacingMode})...`);
+
+                constraints.video.facingMode = alternateFacingMode;
+
+                navigator.mediaDevices.getUserMedia(constraints)
+                    .then(stream => {
+                        console.log(`Successfully accessed alternate camera (${alternateFacingMode})`);
+                        window.currentStream = stream;
+
+                        webcamElement.srcObject = stream;
+                        webcamElement.muted = true;
+                        webcamElement.playsInline = true;
+
+                        webcamElement.play()
+                            .then(() => {
+                                checkVideoIsPLaying(alternateFacingMode, cameraTimeout);
+                            })
+                            .catch(playError => {
+                                console.error(`Error playing video from ${alternateFacingMode} camera:`, playError);
+                                handleCameraError(playError);
+                            });
+                    })
+                    .catch(finalError => {
+                        console.error("All camera access attempts failed:", finalError);
+                        handleCameraError(finalError);
+                    });
+            });
+    }
+
+    // Check if video is actually playing with content
+    function checkVideoIsPLaying(facingMode, timeoutId) {
+        let checkCount = 0;
+        const checkInterval = setInterval(() => {
+            checkCount++;
+
+            if (checkCount >= 20) {
+                console.warn("Maximum video checks reached, forcing camera ready state");
+                clearInterval(checkInterval);
+                setupWebcamJS(facingMode, timeoutId);
+                return;
+            }
+
+            if (webcamElement.readyState >= 3 && webcamElement.videoWidth > 0) {
+                console.log(`Video is playing with dimensions: ${webcamElement.videoWidth}x${webcamElement.videoHeight}`);
+                clearInterval(checkInterval);
+                setupWebcamJS(facingMode, timeoutId);
+            } else {
+                console.log(`Waiting for video stream... (${checkCount}/20)`);
+            }
+        }, 250);
+    }
+
+    // Initialize WebcamJS library after stream is established
+    function setupWebcamJS(facingMode, timeoutId) {
+        try {
+            // Initialize WebcamEasy *after* stream is ready
+            window.webcam = new Webcam(webcamElement, facingMode, canvasElement);
+
+            // Important: Set the existing stream to avoid the library trying to get a new one
+            window.webcam.stream = window.currentStream;
+            window.webcamReady = true;
+
+            // Hide the loading indicator
+            loadingElement.style.display = 'none';
+
+            // Clear the timeout
+            clearTimeout(timeoutId);
+
+            console.log("Camera is ready");
+        } catch (error) {
+            console.error("Error setting up WebcamEasy library:", error);
+            handleCameraError(error);
+        }
+    }
+
+    // Handle camera errors with fallback to file upload
+    function handleCameraError(error) {
+        console.error("Camera error:", error.name, error.message);
+
+        // Hide loading indicator
+        loadingElement.style.display = 'none';
+
+        // Clean up any streams
+        if (window.currentStream) {
+            window.currentStream.getTracks().forEach(track => track.stop());
+            window.currentStream = null;
+        }
+
+        // Create a fallback UI
+        if (!document.getElementById('manual-upload-fallback')) {
+            const fallbackUI = document.createElement('div');
+            fallbackUI.id = 'manual-upload-fallback';
+            fallbackUI.className = 'camera-loading';
+            fallbackUI.innerHTML = `
+                <div class="mb-3">
+                    <i class="fas fa-exclamation-triangle text-warning mb-2" style="font-size: 2rem;"></i>
+                    <p class="text-white">Camera access failed: ${error.message || 'Unknown error'}</p>
+                </div>
+                <div>
+                    <input type="file" accept="image/*" capture="environment" id="manual-upload" class="d-none">
+                    <label for="manual-upload" class="btn btn-light mb-3">
+                        <i class="fas fa-camera me-2"></i>Take photo using device camera
+                    </label>
+                    <div>
+                        <a href="{% url "courier:current_job" %}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Go Back
+                        </a>
+                    </div>
+                </div>
+            `;
+            document.getElementById('take-photo-step').appendChild(fallbackUI);
+
+            // Set up the file input handler
+            document.getElementById('manual-upload').addEventListener('change', function(e) {
+                if (e.target.files && e.target.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        document.getElementById('photo').setAttribute('src', event.target.result);
+                        document.getElementById('take-photo-step').style.display = 'none';
+                        document.getElementById('upload-step').style.display = 'flex';
+                    };
+                    reader.readAsDataURL(e.target.files[0]);
+                }
+            });
+        }
+    }
+
+    // Take a photo using the initialized webcam
+    function take_photo() {
+        if (!window.webcam || !window.webcamReady) {
+            alert("Camera not ready yet. Please wait a moment or use the manual upload option.");
+            return;
+        }
+
+        try {
+            // Get the actual video dimensions
+            const videoWidth = webcamElement.videoWidth;
+            const videoHeight = webcamElement.videoHeight;
+
+            // Make sure canvas matches video dimensions exactly
+            canvasElement.width = videoWidth;
+            canvasElement.height = videoHeight;
+
+            // Draw the image with the correct dimensions
+            const ctx = canvasElement.getContext('2d');
+            ctx.drawImage(webcamElement, 0, 0, videoWidth, videoHeight);
+
+            // Get the picture as a data URL
+            const picture = canvasElement.toDataURL('image/jpeg', 1.0);
+            console.log(`Photo captured at original dimensions: ${videoWidth}x${videoHeight}`);
+
+            // Display the picture and switch to upload view
+            document.getElementById('photo').src = picture;
+            document.getElementById('take-photo-step').style.display = 'none';
+            document.getElementById('upload-step').style.display = 'flex';
+        } catch (error) {
+            console.error("Error taking photo:", error);
+            alert("Failed to take photo. Please try again or use the manual upload option.");
+            handleCameraError(error);
+        }
+    }
+
+    // Go back to camera view
+    function retake_photo() {
+        document.getElementById('upload-step').style.display = 'none';
+        document.getElementById('take-photo-step').style.display = 'flex';
+    }
+
+    // Upload the captured photo
+    function upload_photo() {
+        const picture = document.getElementById('photo').src;
+        if (!picture) {
+            alert("No photo captured. Please take a photo first.");
+            return;
+        }
+
+        // Show loading state
+        document.getElementById('upload-button').textContent = "Uploading...";
+        document.getElementById('upload-button').disabled = true;
+
+        // Remove previous retry button if exists
+        const existingRetry = document.getElementById('retry-upload');
+        if (existingRetry) existingRetry.remove();
+
+        // Remove previous progress element if exists
+        const existingProgress = document.getElementById('upload-progress');
+        if (existingProgress) existingProgress.remove();
+
+        // Add progress indicator
+        const progressElement = document.createElement('div');
+        progressElement.id = 'upload-progress';
+        progressElement.className = 'mt-2 text-white text-center';
+        progressElement.innerHTML = `
+            <div class="spinner-border spinner-border-sm text-light me-2" role="status"></div>
+            <span>Uploading photo...</span>
+        `;
+        document.getElementById('upload-button').insertAdjacentElement('afterend', progressElement);
+
+        // Prepare data for upload
+        const formData = new FormData();
+        const upload_name = "{% if job.status == 'picking' %}pickup{% else %}delivery{% endif %}_photo";
+
+        console.log(`Preparing to upload ${upload_name} for job #{{ job.id }}`);
+
+        // Process and compress the image
+        const img = new Image();
+        img.src = picture;
+
+        img.onload = function() {
+            console.log(`Original image size: ${img.width}x${img.height}`);
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const MAX_SIZE = 1200;
+
+            // calculate the aspect ratio
+            const aspectRatio = img.width / img.height;
+            let width = img.width;
+            let height = img.height;
+
+            // Scale down large images
+            if (width > height && width > MAX_SIZE) {
+                width = MAX_SIZE;
+                height = Math.round(width / aspectRatio);
+            } else if (height > MAX_SIZE) {
+                height = MAX_SIZE;
+                width = Math.round(height * aspectRatio);
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+
+            // Clear the canvas before drawing
+            ctx.clearRect(0, 0, width, height);
+
+            // Draw the image to fill the canvas exactly
+            ctx.drawImage(img, 0, 0, width, height);
+
+            // Use JPEG with reduced quality
+            const compressedImg = canvas.toDataURL('image/jpeg', 0.8);
+            console.log(`Compressed to ${width}x${height}`);
+
+            // Convert to blob
+            fetch(compressedImg)
+                .then(res => res.blob())
+                .then(blob => {
+                    console.log(`Blob size: ${Math.round(blob.size/1024)}KB`);
+
+                    // Add all necessary data to FormData
+                    formData.append(upload_name, blob, upload_name + '.jpg');
+                    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+                    formData.append('job_id', '{{ job.id }}');
+
+                    console.log("FormData keys:", Array.from(formData.keys()));
+                    console.log("File name being sent:", upload_name + '.jpg');
+                    console.log("File size:", Math.round(blob.size/1024) + "KB");
+
+                    // IMPORTANT: Using XMLHttpRequest instead of fetch for better file upload compatibility
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', "{% url 'courier:current_job_update_api' job.id %}", true);
+                    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+                    xhr.onload = function() {
+                        console.log("Response status:", xhr.status);
+                        console.log("Response text:", xhr.responseText);
+
+                        // Success case (200-299 status codes)
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            try {
+                                const response = JSON.parse(xhr.responseText);
+
+                                if (response.success) {
+                                    // Show success message
+                                    progressElement.innerHTML = `
+                                        <div class="alert alert-success p-2">
+                                            <i class="fas fa-check-circle me-2"></i>Upload successful! Redirecting...
+                                        </div>
+                                    `;
+
+                                    // Redirect after a short delay
+                                    setTimeout(() => {
+                                        window.location.href = "{% url 'courier:current_job' %}";
+                                    }, 1000);
+                                } else {
+                                    // Server returned success:false with an error message
+                                    handleUploadError(response.error || "Server returned error without details");
+                                }
+                            } catch (error) {
+                                // Error parsing JSON response
+                                console.error("Error parsing response:", error);
+                                handleUploadError("Invalid server response: " + error.message);
+                            }
+                        } else {
+                            // Server error (non-200 status)
+                            console.error("Server error:", xhr.status, xhr.statusText);
+
+                            // Try to extract detailed Django error if available
+                            if (xhr.status >= 500) {
+                                try {
+                                    const errorHTML = xhr.responseText;
+                                    if (errorHTML.includes("Exception Value:")) {
+                                        const errorMessage = errorHTML.split("Exception Value:")[1].split("</pre>")[0];
+                                        console.error("Django Error:", errorMessage.trim());
+                                        handleUploadError(`Server error: ${errorMessage.trim()}`);
+                                        return;
+                                    }
+                                } catch (e) {
+                                    console.error("Could not parse error page");
+                                }
+                            }
+
+                            // Generic error message if we couldn't extract details
+                            handleUploadError(`Server error (${xhr.status}): ${xhr.statusText}`);
+                        }
+                    };
+
+                    xhr.onerror = function() {
+                        console.error("Network error during upload");
+                        handleUploadError("Network error. Please check your connection and try again.");
+                    };
+
+                    xhr.upload.onprogress = function(e) {
+                        if (e.lengthComputable) {
+                            const percentComplete = Math.round((e.loaded / e.total) * 100);
+                            progressElement.innerHTML = `
+                                <div class="progress" style="height: 20px;">
+                                    <div class="progress-bar bg-info" role="progressbar" style="width: ${percentComplete}%"
+                                        aria-valuenow="${percentComplete}" aria-valuemin="0" aria-valuemax="100">
+                                        ${percentComplete}%
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    };
+
+                    // Send the request
+                    xhr.send(formData);
+                })
+                .catch(error => {
+                    console.error("Error processing image:", error);
+                    handleUploadError("Failed to process image: " + error.message);
+                });
+        };
+
+        img.onerror = function() {
+            console.error("Failed to load image for compression");
+            handleUploadError("Failed to process the image. Please try taking a new photo.");
+        };
+
+        // Helper function for error handling
+        function handleUploadError(message) {
+            progressElement.innerHTML = `
+                <div class="alert alert-danger p-2">
+                    <i class="fas fa-exclamation-circle me-2"></i>${message}
+                </div>
+            `;
+
+            document.getElementById('upload-button').textContent = "Upload {% if job.status == 'picking' %}Pickup{% else %}Drop-Off{% endif %} Photo";
+            document.getElementById('upload-button').disabled = false;
+
+            // Add retry button
+            if (!document.getElementById('retry-upload')) {
+                const retryButton = document.createElement('a');
+                retryButton.id = 'retry-upload';
+                retryButton.className = 'btn btn-warning mt-2';
+                retryButton.href = '#';
+                retryButton.innerHTML = '<i class="fas fa-sync me-2"></i>Retry Upload';
+                retryButton.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    this.remove();
+                    progressElement.remove();
+                    upload_photo();
+                });
+
+                document.getElementById('upload-button').insertAdjacentElement('afterend', retryButton);
+            }
+        }
+    }
+</script>
+
+{% endblock %}

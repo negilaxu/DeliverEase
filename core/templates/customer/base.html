@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+
+{% url 'customer:create_job' as create_job_url %}
+{% url 'customer:profile' as profile_url %}
+{% url 'customer:current_jobs' as current_jobs_url %}
+{% url 'customer:archived_jobs' as archived_jobs_url %}
+{% url 'customer:become_courier' as become_courier_url %}
+{% url 'customer:payment_method' as payment_method_url %}
+
+<div class="container dashboard-container mt-4">
+    <div class="row">
+        <!-- Sidebar Column -->
+        <div class="col-lg-3">
+            <div class="dashboard-sidebar card shadow-sm">
+                <!-- User Profile Card -->
+                <div class="profile-card text-center p-4">
+                    <div class="avatar-container mb-3">
+                        <img src="{% if request.user.customer.avatar %} {{ request.user.customer.avatar.url }} {% else %} {% static 'img/avatar.png' %}{% endif %}"
+                                alt="User Avatar"
+                                class="rounded-circle border border-primary shadow"
+                                width="110"
+                                height="110">
+                    </div>
+                    <h4 class="mt-2 fw-bold">{{ request.user.get_full_name }}</h4>
+                    <p class="text-muted small mb-3">{{ request.user.email }}</p>
+                    <div class="progress mb-2" style="height: 6px;">
+                        <div class="progress-bar bg-success" role="progressbar" style="width: 85%" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                </div>
+
+                <!-- Navigation Menu -->
+                <div class="navigation-menu p-3">
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a href="{{ create_job_url }}" class="nav-link d-flex align-items-center {% if request.path == create_job_url %}active{% endif %}">
+                                <i class="fas fa-plus-circle me-2"></i>
+                                <span>Create a Job</span>
+                            </a>
+                        </li>
+                        {% comment %} <li class="nav-item">
+                            <a href="{{ current_jobs_url }}" class="nav-link d-flex align-items-center {% if request.path == current_jobs_url or request.path == archived_jobs_url %}active{% endif %}">
+                                <i class="fas fa-briefcase me-2"></i>
+                                <span>My Jobs</span>
+                                <span class="badge bg-primary rounded-pill ms-auto">{{ customer_total_jobs }}</span>
+                            </a>
+                        </li> {% endcomment %}
+                        <!-- Modify your sidebar navigation to show more detailed counts -->
+                        <li class="nav-item">
+                            <a href="{{ current_jobs_url }}" class="nav-link d-flex align-items-center {% if request.path == current_jobs_url %}active{% endif %}">
+                                <i class="fas fa-briefcase me-2"></i>
+                                <span>Current Jobs</span>
+                                <span class="badge bg-primary rounded-pill ms-auto">{{ customer_active_jobs }}</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{{ archived_jobs_url }}" class="nav-link d-flex align-items-center {% if request.path == archived_jobs_url %}active{% endif %}">
+                                <i class="fas fa-archive me-2"></i>
+                                <span>Archived Jobs</span>
+                                <span class="badge bg-secondary rounded-pill ms-auto">{{ customer_archived_jobs }}</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{{ profile_url }}" class="nav-link d-flex align-items-center {% if request.path == profile_url %}active{% endif %}">
+                                <i class="fas fa-user-circle me-2"></i>
+                                <span>Profile Information</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{{ become_courier_url }}" class="nav-link d-flex align-items-center {% if request.path == become_courier_url %}active{% endif %}">
+                                <i class="fas fa-truck-fast me-2"></i>
+                                <span>Become a Courier</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{{ payment_method_url }}" class="nav-link d-flex align-items-center {% if request.path == payment_method_url %}active{% endif %}">
+                                <i class="fas fa-credit-card me-2"></i>
+                                <span>Payment Details</span>
+                            </a>
+                        </li>
+                        <form action="{% url 'logout' %}" method="post" class="p-2">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger w-100 mt-2">
+                                <i class="fas fa-sign-out-alt me-1"></i> Sign Out
+                            </button>
+                        </form>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Column -->
+        <div class="col-lg-9">
+            <div class="dashboard-content card shadow-sm">
+                <div class="card-header bg-white border-bottom-0">
+                    <h5 class="mb-0 fw-bold">
+                        {% block page_title %}{% endblock %}
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    {% block main %}{% endblock %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .dashboard-container {
+        margin-bottom: 50px;
+    }
+
+    .dashboard-sidebar {
+        top: 20px;
+        border: none;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    .profile-card {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        border-bottom: 1px solid rgba(0,0,0,0.05);
+    }
+
+    .navigation-menu .nav-link {
+        color: #495057;
+        padding: 12px 15px;
+        border-radius: 8px;
+        margin-bottom: 5px;
+        transition: all 0.3s ease;
+    }
+
+    .navigation-menu .nav-link:hover {
+        background-color: #f1f5fd;
+        color: #4a6bff;
+        transform: translateX(3px);
+    }
+
+    .navigation-menu .nav-link.active {
+        background-color: #4a6bff;
+        color: white;
+        box-shadow: 0 4px 8px rgba(74, 107, 255, 0.3);
+    }
+
+    .navigation-menu .nav-link i {
+        width: 20px;
+        text-align: center;
+    }
+
+    .dashboard-content {
+        border: none;
+        border-radius: 10px;
+        min-height: 80vh;
+    }
+
+    .avatar-container {
+        position: relative;
+        display: inline-block;
+    }
+
+    .avatar-container::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        right: 5px;
+        width: 20px;
+        height: 20px;
+        background-color: #28a745;
+        border-radius: 50%;
+        border: 3px solid white;
+    }
+</style>
+
+{% endblock %}

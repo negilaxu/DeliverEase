@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Customer Receipt</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.5;
+            margin: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .details {
+            margin-bottom: 20px;
+        }
+        .details-row {
+            display: flex;
+            justify-content: space-between;
+        }
+        .details-col {
+            width: 48%;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        table th, table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        table th {
+            background-color: #f2f2f2;
+        }
+        .total {
+            text-align: right;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            font-size: 0.9em;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>DeliverEase</h1>
+        <h2>Customer Receipt</h2>
+        <p>Receipt #: {{ job.id }}</p>
+        <p>Date: {{ today|date:"F j, Y" }}</p>
+    </div>
+
+    <div class="details">
+        <div class="details-row">
+            <div class="details-col">
+                <h3>Customer:</h3>
+                <p>{{ job.customer.user.get_full_name }}<br>{{ job.customer.user.email }}</p>
+            </div>
+            <div class="details-col">
+                <h3>Status:</h3>
+                <p>Completed</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="details">
+        <div class="details-row">
+            <div class="details-col">
+                <h3>Pickup Details:</h3>
+                <p>
+                    {{ job.pickup_name }}<br>
+                    {{ job.pickup_address }}<br>
+                    Phone: {{ job.pickup_phone }}
+                </p>
+            </div>
+            <div class="details-col">
+                <h3>Delivery Details:</h3>
+                <p>
+                    {{ job.delivery_name }}<br>
+                    {{ job.delivery_address }}<br>
+                    Phone: {{ job.delivery_phone }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="details">
+        <h3>Package Details:</h3>
+        <p>
+            Description: {{ job.description }}<br>
+            Size: {{ job.get_size_display }}<br>
+            Quantity: {{ job.quantity }}
+        </p>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Service</th>
+                <th style="text-align: right;">Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Delivery Distance</td>
+                <td style="text-align: right;">{{ job.distance }} km</td>
+            </tr>
+            <tr>
+                <td>Delivery Time</td>
+                <td style="text-align: right;">{{ job.duration }} mins</td>
+            </tr>
+            <tr>
+                <td><strong>Total</strong></td>
+                <td style="text-align: right;"><strong>${{ job.price|floatformat:2 }}</strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="footer">
+        <p>Thank you for choosing DeliverEase!</p>
+        <p>If you have any questions about this receipt, please contact support@deliverease.com</p>
+    </div>
+</body>
+</html>

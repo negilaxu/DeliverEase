@@ -1,0 +1,147 @@
+# Debug
+debug.log
+
+# Firebase
+*-firebase-adminsdk-*.json
+
+# Environment
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environment
+venvDeliverEase/
+
+# Database
+db.sqlite3
+
+
+# Django #
+*.log
+*.pot
+*.pyc
+__pycache__
+db.sqlite3
+media
+staticfiles/
+local_settings.py
+*.sqlite3-journal
+
+# Backup files #
+*.bak
+*.swp
+*~
+
+# Python #
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+
+# Distribution / packaging
+.Python build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.whl
+*.egg-info/
+.installed.cfg
+*.egg
+*.manifest
+*.spec
+
+# pyenv
+.python-version
+
+# Environments
+.env
+.venv
+env/
+venv/
+.env.*
+!.env.example
+
+# IDE specific files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# sftp configuration file
+sftp-config.json
+
+# Firebase and sensitive files
+*firebase-adminsdk*.json
+debug.log
+*.json
+!package.json
+!package-lock.json
+!composer.json
+!composer.lock
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local development
+local_settings.py
+local.py
+dev.py
+
+# Cache
+.cache/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Coverage reports
+htmlcov/
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+
+# Translations
+*.mo
+*.pot
+
+# Celery stuff
+celerybeat-schedule
+celerybeat.pid
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Production
+/static/
+/media/
+/staticfiles/

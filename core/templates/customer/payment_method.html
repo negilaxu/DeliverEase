@@ -1,0 +1,87 @@
+{% extends 'customer/base.html' %}
+
+{% block head %}
+<script src="https://js.stripe.com/v3/"></script>
+<style>
+  .StripeElement {
+    height: 40px;
+    padding: 10px 12px;
+    width: 100%;
+    color: #32325d;
+    background-color: white;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+  }
+  .StripeElement--focus {
+    border-color: #80bdff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, .25);
+  }
+</style>
+{% endblock %}
+
+{% block main %}
+{% if not request.user.customer.stripe_payment_method_id %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+  Add your Credit/Debit card to <strong>Create a Job</strong>!
+  <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+    <span aria-hidden="true">&times;</span>
+  </button>
+</div>
+{% endif %}
+
+<b class="text-secondary">Your Credit/Debit Card</b>
+<div class="card bg-white mt-2 mb-5">
+  <div class="card-body">
+    {% if request.user.customer.stripe_payment_method_id %}
+      <div class="input-group">
+        <input type="text" class="form-control" disabled
+               value="**** **** **** {{ request.user.customer.stripe_card_last4 }}">
+        <div class="input-group-append">
+          <form method="POST">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Remove</button>
+          </form>
+        </div>
+      </div>
+    {% else %}
+      <div id="card-element"></div>
+      <button id="card-button" class="btn btn-dark mt-3">Save Card</button>
+      <div id="card-errors" class="text-danger mt-2" style="display:none;"></div>
+    {% endif %}
+  </div>
+</div>
+
+{% if not request.user.customer.stripe_payment_method_id %}
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var stripe = Stripe("{{ STRIPE_API_PUBLIC_KEY }}");
+    var elements = stripe.elements();
+    var card = elements.create('card');
+    card.mount('#card-element');
+
+    var cardButton = document.getElementById('card-button');
+
+    cardButton.addEventListener('click', function() {
+      cardButton.disabled = true;
+
+      stripe.confirmCardSetup(
+        "{{ client_secret }}",
+        {
+          payment_method: {
+            card: card
+          }
+        }
+      ).then(function(result) {
+        if (result.error) {
+          document.getElementById('card-errors').textContent = result.error.message;
+          document.getElementById('card-errors').style.display = 'block';
+          cardButton.disabled = false;
+        } else {
+          window.location.reload();
+        }
+      });
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

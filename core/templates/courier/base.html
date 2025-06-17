@@ -1,0 +1,580 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Courier | DeliverEase</title>
+        <link rel="shortcut icon" href="{% static 'images/favicon.png' %}" type="image/png">
+        <link rel="apple-touch-icon" sizes="180x180" href="{% static 'images/favicon.png' %}">
+        <meta name="courier-id" content="{{ request.user.courier.id }}" />
+
+        {% load django_bootstrap5 %}
+        {% bootstrap_css %}
+        {% bootstrap_javascript %}
+        {% include 'sw_registration.html' %}
+        {% include 'load_firebase.html' %}
+
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+        <style>
+            #content {
+                height: calc(var(--vh, 1vh) * 100);
+            }
+        </style>
+
+        <script>
+            // Global Firebase configuration
+            const firebaseConfig = {
+                apiKey: "{{ FIREBASE_API_KEY }}",
+                authDomain: "{{ FIREBASE_AUTH_DOMAIN }}",
+                projectId: "{{ FIREBASE_PROJECT_ID }}",
+                storageBucket: "{{ FIREBASE_STORAGE_BUCKET }}",
+                messagingSenderId: "{{ FIREBASE_MESSAGING_SENDER_ID }}",
+                appId: "{{ FIREBASE_APP_ID }}",
+                databaseURL: "{{ FIREBASE_DATABASE_URL }}"
+            };
+
+            // Initialize Firebase only once
+            document.addEventListener('DOMContentLoaded', function() {
+                if (typeof firebase !== 'undefined') {
+                    try {
+                        // Check if Firebase is already initialized
+                        if (!firebase.apps.length) {
+                            // Initialize Firebase
+                            firebase.initializeApp(firebaseConfig);
+                            console.log('Firebase initialized successfully');
+
+                            // Dispatch event that Firebase is initialized
+                            document.dispatchEvent(new CustomEvent('firebase-initialized'));
+                        }
+
+                        // Request notification permission
+                        Notification.requestPermission().then((permission) => {
+                            if (permission === 'granted') {
+                                console.log('Notification permission granted.');
+                                // Initialize messaging after Firebase is ready
+                                if (firebase.apps.length) {
+                                    initializeMessaging();
+                                } else {
+                                    console.error('Firebase not initialized when trying to initialize messaging');
+                                }
+                            } else {
+                                console.log('Permission denied for notifications');
+                                showPermissionDeniedNotice();
+                            }
+                        });
+                    } catch (error) {
+                        console.error('Error initializing Firebase:', error);
+                    }
+                } else {
+                    console.error('Firebase SDK not loaded');
+                }
+            });
+
+            // Initialize Firebase Cloud Messaging
+            function initializeMessaging() {
+                try {
+                    if (!firebase.apps.length) {
+                        throw new Error('Firebase not initialized');
+                    }
+
+                    const messaging = firebase.messaging();
+                    messaging.getToken({ vapidKey: '{{ VAPID_KEY }}' })
+                        .then((token) => {
+                            if (token) {
+                                console.log('FCM token:', token);
+                                updateTokenOnServer(token);
+                            } else {
+                                console.log('No token available');
+                            }
+                        })
+                        .catch((err) => {
+                            console.error('Error getting token:', err);
+                        });
+
+                    // Setup foreground notification handling
+                    messaging.onMessage((payload) => {
+                        console.log('Message received in foreground:', payload);
+                        showNotification(payload);
+                    });
+                } catch (error) {
+                    console.error('Error initializing messaging:', error);
+                }
+            }
+
+            function showNotification(payload) {
+                const alertDiv = document.createElement('div');
+                alertDiv.className = 'alert alert-success alert-dismissible fade show position-fixed';
+                alertDiv.style.top = '10px';
+                alertDiv.style.right = '10px';
+                alertDiv.style.zIndex = '9999';
+                alertDiv.innerHTML = `
+                    <strong>New Job Available!</strong>
+                    <p>${payload.notification.body}</p>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    <div class="mt-2">
+                        <a href="/courier/jobs/available/" class="btn btn-primary btn-sm">View Jobs</a>
+                    </div>
+                `;
+                document.body.appendChild(alertDiv);
+
+                // Play notification sound
+                const audio = new Audio('/static/audio/notification.mp3');
+                audio.play().catch(e => console.log('Audio play failed:', e));
+
+                // Remove after 10 seconds if not closed
+                setTimeout(() => {
+                    if (alertDiv && alertDiv.parentNode) {
+                        alertDiv.remove();
+                    }
+                }, 10000);
+
+                // Update available jobs list if on that page
+                if (window.location.pathname.includes('/jobs/available')) {
+                    if (typeof loadJobs === 'function') {
+                        loadJobs();
+                    } else {
+                        window.location.reload();
+                    }
+                }
+            }
+
+            function updateTokenOnServer(token) {
+                fetch('/courier/api/fcm-token/update/?fcm_token=' + encodeURIComponent(token))
+                    .then(response => response.json())
+                    .then(data => {
+                        console.log('Token updated on server:', data);
+                    })
+                    .catch(error => {
+                        console.error('Error updating token:', error);
+                    });
+            }
+
+            function showPermissionDeniedNotice() {
+                const alertDiv = document.createElement('div');
+                alertDiv.className = 'alert alert-warning alert-dismissible fade show';
+                alertDiv.innerHTML = `
+                    <strong>Notifications Disabled</strong>
+                    <p>You'll miss job alerts. Enable notifications in your browser settings to receive new job alerts.</p>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
+                document.getElementById('content').prepend(alertDiv);
+            }
+        </script>
+
+        <script src="{% static 'js/notification-service.js' %}"></script>
+        <script src="{% static 'js/notification-fallback.js' %}"></script>
+        <script src="{% static 'js/location-service.js' %}"></script>
+        <script src="{% static 'js/offline-manager.js' %}"></script>
+        <script src="{% static 'js/retry-service.js' %}"></script>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                // Make courier ID available globally
+                window.courierId = '{{ request.user.courier.id }}';
+
+                // Initialize location service
+                if (window.LocationService) {
+                    console.log('Initializing location service');
+                    LocationService.init();
+
+                    // Start tracking if on a map page or current job page
+                    if (document.getElementById('map') ||
+                        window.location.pathname.includes('/jobs/current/')) {
+                        console.log('Starting location tracking');
+                        LocationService.startTracking();
+                    }
+                } else {
+                    console.error('LocationService not found! Check if location-service.js loaded correctly.');
+                }
+
+                // Load diagnostic tools in development
+                if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+                    console.info('Dev environment detected - run runLocationDiagnostics() to troubleshoot');
+                }
+            });
+
+            // Override updateCourierPosition when it's available
+            function checkAndOverrideUpdatePosition() {
+                if (typeof updateCourierPosition === 'function' && window.LocationService) {
+                    console.log('Overriding updateCourierPosition');
+                    const originalUpdatePosition = updateCourierPosition;
+                    updateCourierPosition = function(map) {
+                        LocationService.addListener({
+                            // Handle successful position update
+                            call: function(position) {
+                                updateCourierMarker(position, map);
+                            },
+                            // Handle errors
+                            onError: function(errorMsg) {
+                                console.warn('Location error in map view:', errorMsg);
+                                // Show error on map
+                                const mapDiv = document.getElementById('map');
+                                if (mapDiv) {
+                                    const errorAlert = document.createElement('div');
+                                    errorAlert.className = 'alert alert-warning position-absolute m-2';
+                                    errorAlert.style.top = '10px';
+                                    errorAlert.style.left = '10px';
+                                    errorAlert.style.right = '10px';
+                                    errorAlert.style.zIndex = '1000';
+                                    errorAlert.innerHTML = `
+                                        <strong>Location Error</strong>: ${errorMsg}
+                                        <button class="btn btn-sm btn-primary float-end retry-location">Retry</button>
+                                    `;
+                                    mapDiv.appendChild(errorAlert);
+
+                                    // Add retry button functionality
+                                    errorAlert.querySelector('.retry-location').addEventListener('click', function() {
+                                        errorAlert.remove();
+                                        LocationService.updatePosition();
+                                    });
+                                }
+                            }
+                        });
+                        LocationService.startTracking();
+                    };
+                    return true;
+                }
+                return false;
+            }
+
+            // Check immediately and retry a few times if needed
+            if (!checkAndOverrideUpdatePosition()) {
+                let attempts = 0;
+                const interval = setInterval(() => {
+                    if (checkAndOverrideUpdatePosition() || ++attempts >= 5) {
+                        clearInterval(interval);
+                    }
+                }, 500);
+            }
+        </script>
+
+        <script>
+            // Location permission manager
+            const locationManager = {
+                // Check if we've already gotten permission
+                hasPermission: function() {
+                    return localStorage.getItem('locationPermissionGranted') === 'true';
+                },
+
+                // Save that permission was granted
+                savePermission: function() {
+                    localStorage.setItem('locationPermissionGranted', 'true');
+                },
+
+                // Request permission only once
+                requestPermissionOnce: function(callback) {
+                    // If we already have permission, proceed
+                    if (this.hasPermission()) {
+                        if (callback) callback(true);
+                        return;
+                    }
+
+                    // Show a custom explanation first
+                    if (confirm("DeliverEase needs your location to verify pickups and deliveries. Allow access just once?")) {
+                        navigator.geolocation.getCurrentPosition(
+                            // Success
+                            (position) => {
+                                this.savePermission();
+                                if (callback) callback(true, position);
+                            },
+                            // Error
+                            (error) => {
+                                console.warn("Location access denied:", error);
+                                if (callback) callback(false, error);
+                            },
+                            // Options: high accuracy, short timeout, no cached position
+                            { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+                        );
+                    } else {
+                        // User denied our custom dialog
+                        if (callback) callback(false);
+                    }
+                }
+            };
+
+            // On page load, check if we need location for this page
+            document.addEventListener('DOMContentLoaded', function() {
+                // Only request on pages that need it (courier pages)
+                if (window.location.pathname.includes('/courier/')) {
+                    locationManager.requestPermissionOnce(function(granted) {
+                        if (!granted) {
+                            // Optionally show a message about limited functionality
+                            const alertDiv = document.createElement('div');
+                            alertDiv.className = 'alert alert-warning alert-dismissible fade show';
+                            alertDiv.setAttribute('role', 'alert');
+                            alertDiv.innerHTML = `
+                                <strong>Location access denied!</strong> Some features may not work properly.
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            `;
+                            document.getElementById('content').prepend(alertDiv);
+                        }
+                    });
+                }
+            });
+        </script>
+
+        <script>
+            // Add to your base.html or relevant templates
+            document.addEventListener('DOMContentLoaded', function() {
+
+                // Update your existing functions to use these services
+                if (typeof updateCourierPosition === 'function') {
+                    const originalUpdatePosition = updateCourierPosition;
+                    updateCourierPosition = function(map) {
+                        // Use the new service instead
+                        if (window.LocationService) {
+                            window.LocationService.addListener(position => {
+                                // Update UI with position
+                                updateCourierMarker(position, map);
+
+                                // Send position update with retry
+                                if (window.RetryService) {
+                                    RetryService.fetchWithRetry('/api/update_courier_location/', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'X-CSRFToken': '{{ csrf_token }}'
+                                        },
+                                        body: JSON.stringify({
+                                            courier_id: '{{ request.user.courier.id }}',
+                                            latitude: position.latitude,
+                                            longitude: position.longitude
+                                        }),
+                                        retry: {
+                                            maxAttempts: 3,
+                                            onRetry: ({attempt}) => console.log(`Retry ${attempt} for location update`)
+                                        }
+                                    }).catch(err => {
+                                        console.error('Failed to update location after retries:', err);
+                                        // Store for later if offline manager is available
+                                        if (window.OfflineManager) {
+                                            OfflineManager.storeLocationUpdate({
+                                                courier_id: '{{ request.user.courier.id }}',
+                                                latitude: position.latitude,
+                                                longitude: position.longitude
+                                            });
+                                        }
+                                    });
+                                }
+                            });
+
+                            window.LocationService.startTracking();
+                            return; // Skip original implementation
+                        }
+
+                        // Fall back to original implementation if service not available
+                        originalUpdatePosition(map);
+                    };
+                }
+            });
+
+        </script>
+
+        <script>
+            // Set the --vh custom property for mobile browsers
+            function setVhVariable() {
+                let vh = window.innerHeight * 0.01;
+                document.documentElement.style.setProperty('--vh', `${vh}px`);
+            }
+
+            // Run on page load
+            document.addEventListener('DOMContentLoaded', setVhVariable);
+
+            // Update on resize
+            window.addEventListener('resize', setVhVariable);
+        </script>
+
+        {%block head%}{%endblock%}
+    </head>
+    <body>
+        <div id="content">
+            {% block content %}{% endblock %}
+        </div>
+
+        <!-- Notification UI/UX -->
+        <div id="notification-permission" class="toast align-items-center text-bg-primary border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body">
+                    <i class="fas fa-bell me-2"></i> Enable notifications to receive alerts for new job opportunities!
+                </div>
+                <div class="d-flex">
+                    <button id="enable-notifications" class="btn btn-sm btn-light me-2 my-auto">Enable</button>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                // Initialize Firebase
+                if (typeof firebase !== 'undefined') {
+                    try {
+                        if (!firebase.apps.length) {
+                            firebase.initializeApp(firebaseConfig);
+                            console.log('Firebase initialized successfully');
+                        }
+
+                        // Check notification permission
+                        if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+                            const toastEl = document.getElementById('notification-permission');
+                            if (toastEl && typeof bootstrap !== 'undefined') {
+                                const toast = new bootstrap.Toast(toastEl);
+                                toast.show();
+
+                                document.getElementById('enable-notifications').addEventListener('click', function () {
+                                    requestNotificationPermission();
+                                    toast.hide();
+                                });
+                            } else {
+                                console.warn('Bootstrap or toast element not available');
+                            }
+                        } else if (Notification.permission === 'granted') {
+                            updateFCMToken();
+                        }
+                    } catch (error) {
+                        console.error('Error initializing Firebase or notification handling:', error);
+                    }
+                } else {
+                    console.error('Firebase SDK not loaded');
+                }
+
+                // Request notification permission
+                function requestNotificationPermission() {
+                    Notification.requestPermission().then(permission => {
+                        if (permission === 'granted') {
+                            console.log('Notification permission granted');
+                            updateFCMToken();
+                        } else {
+                            console.log('Notification permission denied');
+                        }
+                    });
+                }
+
+                // Update FCM token
+                function updateFCMToken() {
+                    if (typeof firebase === 'undefined' || !firebase.apps.length) {
+                        console.error('Firebase not initialized');
+                        return;
+                    }
+                }
+
+                // Send token to server
+                function sendTokenToServer(token) {
+                    fetch('/courier/api/fcm-token/update/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ fcm_token: token })
+                    })
+                        .then(response => response.json())
+                        .then(data => console.log('Token updated on server:', data))
+                        .catch(error => console.error('Error updating token:', error));
+                }
+            });
+        </script>
+
+        <script>
+            // Function to load jobs without page reload
+            function loadJobs() {
+                // Show loading indicator
+                const loadingIndicator = document.getElementById('map-loading');
+                if (loadingIndicator) loadingIndicator.classList.remove('d-none');
+
+                fetch('/courier/jobs/api/available/')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (loadingIndicator) loadingIndicator.classList.add('d-none');
+
+                        if (data.success && data.jobs) {
+                            // Update map markers
+                            if (typeof updateMapMarkers === 'function') {
+                                updateMapMarkers(data.jobs);
+                            }
+
+                            // Check for new jobs
+                            const newJobsCount = checkForNewJobs(data.jobs);
+
+                            // Store current jobs list
+                            window.currentJobs = data.jobs;
+                        }
+                    })
+                    .catch(error => {
+                        if (loadingIndicator) loadingIndicator.classList.add('d-none');
+                        console.error('Error loading jobs:', error);
+                    });
+            }
+
+            // Check for new jobs by comparing with previous list
+            function checkForNewJobs(jobs) {
+                if (!window.currentJobs) {
+                    window.currentJobs = jobs;
+                    return 0;
+                }
+
+                // Find new jobs (not in the previous list)
+                const newJobs = jobs.filter(job => {
+                    return !window.currentJobs.some(existingJob => existingJob.id === job.id);
+                });
+
+                if (newJobs.length > 0) {
+                    // Play notification sound if available
+                    try {
+                        const audio = new Audio('/static/audio/notification.mp3');
+                        audio.play().catch(e => console.log('Audio play failed:', e));
+                    } catch (e) {
+                        console.log('Could not play notification sound', e);
+                    }
+
+                    // Show notification
+                    const alertDiv = document.createElement('div');
+                    alertDiv.className = 'alert alert-success alert-dismissible fade show';
+                    alertDiv.innerHTML = `
+                        <strong>${newJobs.length} New ${newJobs.length === 1 ? 'Job' : 'Jobs'} Available!</strong>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    `;
+                    document.getElementById('content').prepend(alertDiv);
+
+                    // Remove after 5 seconds
+                    setTimeout(() => {
+                        if (alertDiv && alertDiv.parentNode) {
+                            alertDiv.remove();
+                        }
+                    }, 5000);
+
+                    return newJobs.length;
+                }
+
+                return 0;
+            }
+
+            // Set up periodic refresh
+            document.addEventListener('DOMContentLoaded', function() {
+                // First load
+                loadJobs();
+
+                // Refresh every 30 seconds
+                setInterval(loadJobs, 30000);
+            });
+        </script>
+
+        <script>
+            // Debug logger for LocationService
+            console.log('Checking for LocationService availability...');
+            const checkInterval = setInterval(() => {
+                if (window.LocationService) {
+                    console.log('LocationService is available');
+                    clearInterval(checkInterval);
+                }
+            }, 500);
+
+            // Log all scripts on page
+            console.log('Scripts on page:');
+            document.addEventListener('DOMContentLoaded', () => {
+                const scripts = document.querySelectorAll('script');
+                scripts.forEach(script => console.log(script.src || 'Inline script'));
+            });
+        </script>
+
+    </body>
+</html>
