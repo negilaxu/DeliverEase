@@ -108,7 +108,9 @@ DATABASES = {
 # Use DATABASE_URL if provided (e.g., on Render with PostgreSQL)
 DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL:
-    DATABASES['default'] = dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=True)
+    # Use Render's DATABASE_URL (internal when using render.yaml internalConnectionString).
+    # Don't force SSL here so internal connections work; external connections still use TLS by default.
+    DATABASES['default'] = dj_database_url.parse(DATABASE_URL, conn_max_age=600)
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {

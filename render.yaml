@@ -29,7 +29,7 @@ services:
       - key: DATABASE_URL
         fromDatabase:
           name: deliverease-db
-          property: connectionString
+          property: internalConnectionString
     autoDeploy: true
     healthCheckPath: /
     disk:
