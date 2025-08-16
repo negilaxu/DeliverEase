@@ -106,11 +106,24 @@ DATABASES = {
 
 
 # Use DATABASE_URL if provided (e.g., on Render with PostgreSQL)
+ssl_required = os.environ.get('DB_SSL_REQUIRED', 'True').lower() == 'true'
+
 DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL:
-    # Use Render's DATABASE_URL (internal when using render.yaml internalConnectionString).
-    # Don't force SSL here so internal connections work; external connections still use TLS by default.
-    DATABASES['default'] = dj_database_url.parse(DATABASE_URL, conn_max_age=600)
+    # Use DATABASE_URL if provided (Render injects it). Default to SSL required to
+    # support Render's external connection string on free tier. You can override
+    # with DB_SSL_REQUIRED=False if using an internal/private URL.
+    DATABASES['default'] = dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=ssl_required)
+else:
+    # Fallback: assemble from individual env vars (works with Render fromDatabase host/user/password/port/database)
+    db_user = os.environ.get('DB_USER')
+    db_password = os.environ.get('DB_PASSWORD')
+    db_host = os.environ.get('DB_HOST')
+    db_port = os.environ.get('DB_PORT', '5432')
+    db_name = os.environ.get('DB_NAME')
+    if all([db_user, db_password, db_host, db_name]):
+        dsn = f"postgresql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}"
+        DATABASES['default'] = dj_database_url.parse(dsn, conn_max_age=600, ssl_require=ssl_required)
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {

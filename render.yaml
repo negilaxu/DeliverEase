@@ -22,9 +22,31 @@ services:
         value: "31536000"
       - key: SERVE_MEDIA
         value: "True"
+      - key: DB_SSL_REQUIRED
+        value: "True"
       - key: DATABASE_URL
         fromDatabase:
           name: deliverease-db
           property: connectionString
+      - key: DB_HOST
+        fromDatabase:
+          name: deliverease-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: deliverease-db
+          property: port
+      - key: DB_USER
+        fromDatabase:
+          name: deliverease-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: deliverease-db
+          property: password
+      - key: DB_NAME
+        fromDatabase:
+          name: deliverease-db
+          property: database
     autoDeploy: true
     healthCheckPath: /
