@@ -1,6 +1,3 @@
-databases:
-  - name: deliverease-db
-    plan: free
 services:
   - type: web
     name: deliverease
