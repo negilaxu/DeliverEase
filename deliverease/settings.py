@@ -23,11 +23,11 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-development-key')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '.ngrok-free.app', '.ngrok.io']
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '.ngrok-free.app', '.ngrok.io', 'deliverease.ninja', 'deliver-ease.live']
 
-ALLOWED_HOSTS = [h for h in os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost,.ngrok-free.app,.ngrok.io,.onrender.com').split(',') if h]
+ALLOWED_HOSTS = [h for h in os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost,.ngrok-free.app,.ngrok.io,.onrender.com,deliverease.ninja,deliver-ease.live').split(',') if h]
 
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get('CSRF_TRUSTED_ORIGINS', 'https://*.ngrok-free.app,https://*.ngrok.io,https://*.onrender.com').split(',') if o]
+CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get('CSRF_TRUSTED_ORIGINS', 'https://*.ngrok-free.app,https://*.ngrok.io,https://*.onrender.com,https://deliverease.ninja,https://deliver-ease.live').split(',') if o]
 
 # Application definition
 INSTALLED_APPS = [
