@@ -3,8 +3,8 @@ services:
     name: deliverease
     env: python
     plan: free
-  buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-  startCommand: bash -lc "python manage.py migrate --noinput && gunicorn deliverease.wsgi:application --bind 0.0.0.0:$PORT --workers=${WEB_CONCURRENCY:-2} --timeout=120 --log-file -"
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: bash -lc "python manage.py migrate --noinput && gunicorn deliverease.wsgi:application --bind 0.0.0.0:$PORT --workers=${WEB_CONCURRENCY:-2} --timeout=120 --log-file -"
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.5
