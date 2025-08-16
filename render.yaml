@@ -4,8 +4,7 @@ services:
     env: python
     plan: free
     buildCommand: pip install -r deliverease/requirements.txt && cd deliverease && python manage.py collectstatic --noinput
-    preDeployCommand: bash -lc "cd deliverease && python manage.py migrate --noinput"
-    startCommand: bash -lc "cd deliverease && gunicorn deliverease.wsgi:application --bind 0.0.0.0:$PORT --workers=${WEB_CONCURRENCY:-2} --timeout=120 --log-file -"
+  startCommand: bash -lc "cd deliverease && python manage.py migrate --noinput && gunicorn deliverease.wsgi:application --bind 0.0.0.0:$PORT --workers=${WEB_CONCURRENCY:-2} --timeout=120 --log-file -"
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.5
@@ -26,10 +25,6 @@ services:
       - key: DATABASE_URL
         fromDatabase:
           name: deliverease-db
-          property: internalConnectionString
+          property: connectionString
     autoDeploy: true
     healthCheckPath: /
-    disk:
-      name: media
-      mountPath: /opt/render/project/src/deliverease/media
-      sizeGB: 1
