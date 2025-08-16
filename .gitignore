@@ -1,147 +1,94 @@
-# Debug
-debug.log
-
-# Firebase
-*-firebase-adminsdk-*.json
-
-# Environment
-.env
-.env.local
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Virtual Environment
-venvDeliverEase/
-
-# Database
-db.sqlite3
-
-
-# Django #
-*.log
-*.pot
-*.pyc
-__pycache__
-db.sqlite3
-media
-staticfiles/
-local_settings.py
-*.sqlite3-journal
-
-# Backup files #
-*.bak
-*.swp
-*~
-
-# Python #
-*.py[cod]
-*$py.class
-.pytest_cache/
-.coverage
-htmlcov/
-.tox/
-.nox/
-.hypothesis/
-
-# Distribution / packaging
-.Python build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.whl
-*.egg-info/
-.installed.cfg
-*.egg
-*.manifest
-*.spec
-
-# pyenv
-.python-version
-
-# Environments
-.env
-.venv
-env/
-venv/
-.env.*
-!.env.example
-
-# IDE specific files
+#############################
+# OS / Editor
+#############################
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
 .idea/
 .vscode/
 *.swp
 *.swo
-.DS_Store
-Thumbs.db
 
-# sftp configuration file
-sftp-config.json
+#############################
+# Python / Django
+#############################
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.python-version
 
-# Firebase and sensitive files
-*firebase-adminsdk*.json
-debug.log
-*.json
-!package.json
-!package-lock.json
-!composer.json
-!composer.lock
+# Virtual environments
+.venv*/
+venv*/
+env*/
+venvDeliverEase/
+
+# Environment files (keep example tracked)
+.env
+.env.*
+!.env.example
+.envrc
+
+# Build / packaging
+build/
+dist/
+downloads/
+.eggs/
+eggs/
+*.egg-info/
+*.egg
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.manifest
+*.spec
+.installed.cfg
+
+# Test / coverage / tooling caches
+.pytest_cache/
+.cache/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
 
 # Logs
 logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+debug.log
 
-# Local development
+# Django specifics
 local_settings.py
-local.py
-dev.py
+db.sqlite3
+*.sqlite3
+*.sqlite3-journal
 
-# Cache
-.cache/
-.pytest_cache/
-__pycache__/
-*.py[cod]
-*$py.class
+# User uploaded & collected static
+/media/
+/static/
+/staticfiles/
 
-# Coverage reports
-htmlcov/
-.tox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-.hypothesis/
-
-# Translations
-*.mo
-*.pot
-
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
-
+#############################
 # Node
+#############################
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Production
-/static/
-/media/
-/staticfiles/
+#############################
+# Secrets (Firebase, etc.)
+#############################
+*-firebase-adminsdk-*.json
+*firebase-adminsdk*.json
+# Avoid blanket JSON ignores to keep manifests/configs tracked

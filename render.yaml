@@ -1,0 +1,40 @@
+databases:
+  - name: deliverease-db
+    plan: free
+services:
+  - type: web
+    name: deliverease
+    env: python
+    plan: free
+  buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+  preDeployCommand: bash -lc "python manage.py migrate --noinput"
+  startCommand: bash -lc "gunicorn deliverease.wsgi:application --bind 0.0.0.0:$PORT --workers=${WEB_CONCURRENCY:-2} --timeout=120 --log-file -"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.5
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: SECURE_HSTS_SECONDS
+        value: "31536000"
+      - key: SERVE_MEDIA
+        value: "True"
+      - key: SECURE_HSTS_SECONDS
+        value: "31536000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: deliverease-db
+          property: connectionString
+    autoDeploy: true
+    healthCheckPath: /
+    disk:
+      name: media
+      mountPath: /opt/render/project/src/deliverease/media
+      sizeGB: 1
