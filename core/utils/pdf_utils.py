@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
 from core.models import Courier, Job
 from django.http import HttpResponse
-from xhtml2pdf import pisa
+from fpdf import FPDF
 from django.contrib import messages
 from django.urls import reverse
 from django.shortcuts import render, redirect
@@ -13,21 +13,46 @@ from core.courier.decorators import courier_verification_required
 from django.utils import timezone
 
 def render_to_pdf(template_src, context_dict={}):
-    template = get_template(template_src)
-    html = template.render(context_dict)
-    result = tempfile.NamedTemporaryFile(delete=False)
+    """Render a simple PDF using fpdf2. This replaces xhtml2pdf to avoid Windows build issues.
 
-    pdf_status = pisa.CreatePDF(html, dest=result)
+    Note: This implementation does not render HTML templates. It creates a basic
+    text-based receipt using the provided context. Adjust as needed.
+    """
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
 
-    if pdf_status.err:
-        return HttpResponse('PDF generation error')
+    # Title
+    pdf.set_font("Helvetica", style="B", size=16)
+    pdf.cell(0, 10, txt="DeliverEase Receipt", ln=True, align="C")
+    pdf.set_font("Helvetica", size=12)
+    pdf.ln(4)
 
-    result.close()
-    with open(result.name, 'rb') as f:
-        pdf = f.read()
+    # Basic fields depending on context
+    job = context_dict.get("job")
+    if job:
+        pdf.cell(0, 8, txt=f"Job ID: {job.id}", ln=True)
+        pdf.cell(0, 8, txt=f"Title: {getattr(job, 'name', 'N/A')}", ln=True)
+        pdf.cell(0, 8, txt=f"Price: {getattr(job, 'price', 'N/A')}", ln=True)
+        customer = getattr(job, 'customer', None)
+        courier = getattr(job, 'courier', None)
+        if customer and getattr(customer, 'user', None):
+            pdf.cell(0, 8, txt=f"Customer: {customer.user.get_full_name() or customer.user.username}", ln=True)
+        if courier and getattr(courier, 'user', None):
+            pdf.cell(0, 8, txt=f"Courier: {courier.user.get_full_name() or courier.user.username}", ln=True)
 
-    os.unlink(result.name)  # Delete the temporary file
-    return pdf
+    # Extra receipt details
+    if "courier_earnings" in context_dict:
+        pdf.cell(0, 8, txt=f"Courier earnings: {context_dict['courier_earnings']}", ln=True)
+    if "platform_fee" in context_dict:
+        pdf.cell(0, 8, txt=f"Platform fee: {context_dict['platform_fee']}", ln=True)
+    if "today" in context_dict:
+        pdf.cell(0, 8, txt=f"Date: {context_dict['today']}", ln=True)
+
+    # Output bytes
+    pdf_bytes = pdf.output(dest="S").encode("latin1")
+    return pdf_bytes
 
 @login_required(login_url="/sign-in/?next=/customer/")
 def customer_receipt_preview(request, job_id):
