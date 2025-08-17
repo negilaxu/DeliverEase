@@ -18,7 +18,7 @@
                 <!-- User Profile Card -->
                 <div class="profile-card text-center p-4">
                     <div class="avatar-container mb-3">
-                        <img src="{% if request.user.customer.avatar %} {{ request.user.customer.avatar.url }} {% else %} {% static 'img/avatar.png' %}{% endif %}"
+                        <img src="{% if request.user.customer.avatar %} {{ request.user.customer.avatar.url }} {% else %} {% static 'images/avatar.png' %}{% endif %}"
                                 alt="User Avatar"
                                 class="rounded-circle border border-primary shadow"
                                 width="110"
