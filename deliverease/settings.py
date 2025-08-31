@@ -25,7 +25,7 @@ DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
 # Hosts and CSRF
 # Merge safe defaults, env-provided values, and Render-derived hostnames to avoid DisallowedHost 400s.
-default_hosts = {'127.0.0.1', 'localhost', '.ngrok-free.app', '.ngrok.io', '.onrender.com', 'deliverease.ninja', 'deliver-ease.live'}
+default_hosts = {'127.0.0.1', '0.0.0.0', 'localhost', '.ngrok-free.app', '.ngrok.io', '.onrender.com', 'deliverease.ninja', 'deliver-ease.live'}
 env_hosts = {h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()}
 
 render_external_url = os.environ.get('RENDER_EXTERNAL_URL', '')
@@ -53,6 +53,10 @@ default_csrf_origins = {
 }
 env_csrf = {o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()}
 CSRF_TRUSTED_ORIGINS = list(default_csrf_origins | env_csrf)
+
+# Optionally allow all hosts (useful for platform health checks behind proxies).
+if os.environ.get('ALLOW_ALL_HOSTS', 'false').lower() == 'true':
+    ALLOWED_HOSTS = ['*']
 
 # Application definition
 INSTALLED_APPS = [
@@ -192,6 +196,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Security and proxy headers (important for Render)
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# Trust Render's forwarded host header
+USE_X_FORWARDED_HOST = True
 SECURE_SSL_REDIRECT = (os.environ.get('SECURE_SSL_REDIRECT', 'True').lower() == 'true') and not DEBUG
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
