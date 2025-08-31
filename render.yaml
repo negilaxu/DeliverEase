@@ -49,4 +49,4 @@ services:
           name: deliverease-db
           property: database
     autoDeploy: true
-    healthCheckPath: /
+    healthCheckPath: /health/

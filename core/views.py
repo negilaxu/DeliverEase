@@ -35,6 +35,10 @@ except ValueError:
 def home(request):
     return render(request, 'home.html')
 
+def health_check(request):
+    """Simple health check endpoint for monitoring services"""
+    return JsonResponse({'status': 'ok', 'message': 'Service is healthy'})
+
 def sign_up(request):
     form = forms.SignUpForm()
 

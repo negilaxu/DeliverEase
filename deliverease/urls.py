@@ -143,6 +143,7 @@ api_urlpatterns = [
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', core_views.home, name='home'),
+    path('health/', core_views.health_check, name='health_check'),
 
     path('sign-in/', auth_views.LoginView.as_view(template_name="sign_in.html"), name='login'),
     path('sign-out/', auth_views.LogoutView.as_view(next_page="/"), name='logout'),
