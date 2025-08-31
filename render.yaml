@@ -18,6 +18,8 @@ services:
         value: https://*.onrender.com
       - key: SECURE_SSL_REDIRECT
         value: true
+      - key: ALLOW_ALL_HOSTS
+        value: true
       - key: SECURE_HSTS_SECONDS
         value: 31536000
       - key: SERVE_MEDIA
