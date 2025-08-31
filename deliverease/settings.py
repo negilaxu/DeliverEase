@@ -23,11 +23,36 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-development-key')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '.ngrok-free.app', '.ngrok.io', 'deliverease.ninja', 'deliver-ease.live']
+# Hosts and CSRF
+# Merge safe defaults, env-provided values, and Render-derived hostnames to avoid DisallowedHost 400s.
+default_hosts = {'127.0.0.1', 'localhost', '.ngrok-free.app', '.ngrok.io', '.onrender.com', 'deliverease.ninja', 'deliver-ease.live'}
+env_hosts = {h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()}
 
-ALLOWED_HOSTS = [h for h in os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost,.ngrok-free.app,.ngrok.io,.onrender.com,deliverease.ninja,deliver-ease.live').split(',') if h]
+render_external_url = os.environ.get('RENDER_EXTERNAL_URL', '')
+render_external_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
+derived_hosts = set()
+if render_external_url:
+    try:
+        from urllib.parse import urlparse
+        parsed = urlparse(render_external_url)
+        if parsed.hostname:
+            derived_hosts.add(parsed.hostname)
+    except Exception:
+        pass
+if render_external_hostname:
+    derived_hosts.add(render_external_hostname)
 
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get('CSRF_TRUSTED_ORIGINS', 'https://*.ngrok-free.app,https://*.ngrok.io,https://*.onrender.com,https://deliverease.ninja,https://deliver-ease.live').split(',') if o]
+ALLOWED_HOSTS = list(default_hosts | env_hosts | derived_hosts)
+
+default_csrf_origins = {
+    'https://*.ngrok-free.app',
+    'https://*.ngrok.io',
+    'https://*.onrender.com',
+    'https://deliverease.ninja',
+    'https://deliver-ease.live',
+}
+env_csrf = {o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()}
+CSRF_TRUSTED_ORIGINS = list(default_csrf_origins | env_csrf)
 
 # Application definition
 INSTALLED_APPS = [
@@ -149,7 +174,8 @@ TIME_ZONE = 'Asia/Kolkata'
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [
-    BASE_DIR / 'core' / 'static',
+    # Keep empty or only include project-level static directories (not app/static). App static is auto-discovered.
+    # Example: BASE_DIR / 'static',
 ]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
