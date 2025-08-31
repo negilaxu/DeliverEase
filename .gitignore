@@ -92,3 +92,17 @@ yarn-error.log*
 *-firebase-adminsdk-*.json
 *firebase-adminsdk*.json
 # Avoid blanket JSON ignores to keep manifests/configs tracked
+
+#############################
+# Sensitive Data Files
+#############################
+data_dump.json
+*.sql
+*.dump
+backup.*
+
+#############################
+# Runtime files
+#############################
+*.pid
+*.sock
