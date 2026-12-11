@@ -3,18 +3,8 @@
 {% block head %}
 <script src="https://js.stripe.com/v3/"></script>
 <style>
-  .StripeElement {
-    height: 40px;
-    padding: 10px 12px;
+  #payment-element {
     width: 100%;
-    color: #32325d;
-    background-color: white;
-    border: 1px solid #ced4da;
-    border-radius: 4px;
-  }
-  .StripeElement--focus {
-    border-color: #80bdff;
-    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, .25);
   }
 </style>
 {% endblock %}
@@ -44,9 +34,13 @@
         </div>
       </div>
     {% else %}
-      <div id="card-element"></div>
-      <button id="card-button" class="btn btn-dark mt-3">Save Card</button>
-      <div id="card-errors" class="text-danger mt-2" style="display:none;"></div>
+      <form id="payment-form"
+            data-client-secret="{{ client_secret }}"
+            data-publishable-key="{{ STRIPE_API_PUBLIC_KEY }}">
+        <div id="payment-element"></div>
+        <button id="card-button" type="button" class="btn btn-dark mt-3">Save Card</button>
+        <div id="card-errors" class="text-danger mt-2" role="alert" style="display:none;"></div>
+      </form>
     {% endif %}
   </div>
 </div>
@@ -54,33 +48,44 @@
 {% if not request.user.customer.stripe_payment_method_id %}
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    var stripe = Stripe("{{ STRIPE_API_PUBLIC_KEY }}");
-    var elements = stripe.elements();
-    var card = elements.create('card');
-    card.mount('#card-element');
-
+    const form = document.getElementById('payment-form');
+    const stripe = Stripe(form.dataset.publishableKey);
+    const elements = stripe.elements({ clientSecret: form.dataset.clientSecret });
+    const paymentElement = elements.create('payment');
+    paymentElement.mount('#payment-element');
     var cardButton = document.getElementById('card-button');
+    var cardErrors = document.getElementById('card-errors');
 
-    cardButton.addEventListener('click', function() {
+    cardButton.addEventListener('click', async function() {
       cardButton.disabled = true;
+      cardButton.textContent = 'Saving...';
+      cardErrors.style.display = 'none';
 
-      stripe.confirmCardSetup(
-        "{{ client_secret }}",
-        {
-          payment_method: {
-            card: card
-          }
-        }
-      ).then(function(result) {
-        if (result.error) {
-          document.getElementById('card-errors').textContent = result.error.message;
-          document.getElementById('card-errors').style.display = 'block';
+      try {
+        const { error } = await stripe.confirmSetup({
+          elements: elements,
+          confirmParams: {
+            return_url: window.location.href
+          },
+          redirect: 'if_required'
+        });
+
+        if (error) {
+          cardErrors.textContent = error.message;
+          cardErrors.style.display = 'block';
           cardButton.disabled = false;
+          cardButton.textContent = 'Save Card';
         } else {
           window.location.reload();
         }
-      });
+      } catch (error) {
+        cardErrors.textContent = error.message || 'Unable to save your card. Please try again.';
+        cardErrors.style.display = 'block';
+        cardButton.disabled = false;
+        cardButton.textContent = 'Save Card';
+      }
     });
+
   });
 </script>
 {% endif %}

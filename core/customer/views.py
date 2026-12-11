@@ -229,7 +229,7 @@ def payment_method_page(request):
     # Only create SetupIntent if we get here (no existing card)
     intent = stripe.SetupIntent.create(
         customer=current_customer.stripe_customer_id,
-        payment_method_types=['card'],
+        automatic_payment_methods={'enabled': True},
     )
 
     return render(request, 'customer/payment_method.html', {
