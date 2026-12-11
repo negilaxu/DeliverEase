@@ -10,7 +10,9 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 from pathlib import Path
+from urllib.parse import urlparse
 from dotenv import load_dotenv, find_dotenv
+from django.core.exceptions import ImproperlyConfigured
 import os
 import dj_database_url
 load_dotenv(find_dotenv())
@@ -18,45 +20,39 @@ load_dotenv(find_dotenv())
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-development-key')
-
-# SECURITY WARNING: don't run with debug turned on in production!
+# DEBUG must be explicitly enabled for local development.
 DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
+SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'django-insecure-local-development-only'
+    else:
+        raise ImproperlyConfigured('Set SECRET_KEY in the deployment environment.')
 
 # Hosts and CSRF
-# Merge safe defaults, env-provided values, and Render-derived hostnames to avoid DisallowedHost 400s.
-default_hosts = {'127.0.0.1', '0.0.0.0', 'localhost', '.ngrok-free.app', '.ngrok.io', '.onrender.com', 'deliverease.ninja', 'deliver-ease.live'}
+# Merge local defaults with explicitly configured and Render-provided hostnames.
+default_hosts = {'127.0.0.1', '0.0.0.0', 'localhost'}
+if DEBUG:
+    default_hosts.update({'.ngrok-free.app', '.ngrok.io'})
 env_hosts = {h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()}
 
 render_external_url = os.environ.get('RENDER_EXTERNAL_URL', '')
 render_external_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
 derived_hosts = set()
+derived_csrf_origins = set()
 if render_external_url:
-    try:
-        from urllib.parse import urlparse
-        parsed = urlparse(render_external_url)
-        if parsed.hostname:
-            derived_hosts.add(parsed.hostname)
-    except Exception:
-        pass
+    parsed = urlparse(render_external_url)
+    if parsed.hostname:
+        derived_hosts.add(parsed.hostname)
+        if parsed.scheme in {'http', 'https'} and parsed.netloc:
+            derived_csrf_origins.add(f'{parsed.scheme}://{parsed.netloc}')
 if render_external_hostname:
     derived_hosts.add(render_external_hostname)
 
 ALLOWED_HOSTS = list(default_hosts | env_hosts | derived_hosts)
 
-default_csrf_origins = {
-    'https://*.ngrok-free.app',
-    'https://*.ngrok.io',
-    'https://*.onrender.com',
-    'https://deliverease.ninja',
-    'https://deliver-ease.live',
-}
 env_csrf = {o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()}
-CSRF_TRUSTED_ORIGINS = list(default_csrf_origins | env_csrf)
-
-# Optionally allow all hosts (useful for platform health checks behind proxies).
-if os.environ.get('ALLOW_ALL_HOSTS', 'false').lower() == 'true':
-    ALLOWED_HOSTS = ['*']
+CSRF_TRUSTED_ORIGINS = list(derived_csrf_origins | env_csrf)
 
 # Application definition
 INSTALLED_APPS = [
@@ -199,12 +195,12 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # Trust Render's forwarded host header
 USE_X_FORWARDED_HOST = True
 SECURE_SSL_REDIRECT = (os.environ.get('SECURE_SSL_REDIRECT', 'True').lower() == 'true') and not DEBUG
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 X_FRAME_OPTIONS = 'DENY'
 SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '0'))
-SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('SECURE_HSTS_INCLUDE_SUBDOMAINS', 'True').lower() == 'true'
-SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', 'True').lower() == 'true'
+SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('SECURE_HSTS_INCLUDE_SUBDOMAINS', 'False').lower() == 'true'
+SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', 'False').lower() == 'true'
 LOGIN_URL = '/sign-in/'
 LOGIN_REDIRECT_URL = '/'
 
