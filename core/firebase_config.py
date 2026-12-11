@@ -35,6 +35,12 @@ def initialize_firebase():
         # Try to get existing app
         return firebase_admin.get_app()
     except ValueError:
+        if not (
+            os.environ.get('FIREBASE_ADMIN_CREDENTIAL_JSON')
+            or os.environ.get('FIREBASE_ADMIN_CREDENTIAL_PATH')
+        ):
+            return None
+
         # App doesn't exist, initialize it
         try:
             cred_path = get_firebase_credentials()
@@ -44,8 +50,6 @@ def initialize_firebase():
             raise ValueError(f"Failed to initialize Firebase Admin SDK: {str(e)}")
 
 # Initialize Firebase when the module is imported
-try:
-    firebase_app = initialize_firebase()
-except Exception as e:
-    print(f"Warning: Failed to initialize Firebase: {str(e)}")
-    firebase_app = None
+firebase_app = initialize_firebase()
+if firebase_app is None:
+    print("Warning: Firebase credentials are not configured; Firebase features are disabled.")
