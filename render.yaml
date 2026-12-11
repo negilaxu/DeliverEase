@@ -12,16 +12,14 @@ services:
         generateValue: true
       - key: DEBUG
         value: false
-      - key: ALLOWED_HOSTS
-        value: 127.0.0.1,localhost,.onrender.com
-      - key: CSRF_TRUSTED_ORIGINS
-        value: https://*.onrender.com
       - key: SECURE_SSL_REDIRECT
-        value: true
-      - key: ALLOW_ALL_HOSTS
         value: true
       - key: SECURE_HSTS_SECONDS
         value: 31536000
+      - key: SECURE_HSTS_INCLUDE_SUBDOMAINS
+        value: false
+      - key: SECURE_HSTS_PRELOAD
+        value: false
       - key: SERVE_MEDIA
         value: true
       - key: DB_SSL_REQUIRED
