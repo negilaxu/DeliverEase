@@ -1,10 +1,10 @@
 # DeliverEase
 
-DeliverEase is a Django-based delivery platform for customers and couriers. Customers can create and track delivery jobs, while couriers can apply, manage deliveries, and update job progress.
+DeliverEase is a Django-based delivery platform built for customers and couriers to create and track delivery jobs, and for couriers to manage deliveries and update job progress.
 
-> **Work in progress:** The landing page is currently the only working part of the application. The workflows below are planned or incomplete and may not work end-to-end.
+> **Current status:** The project was functional when originally built and is now partially functional. The landing page, login, and signup work. Some delivery features depend on Google Maps and other third-party services configured with trial or paid API access, which may no longer be available or active.
 
-## Planned features
+## Features
 
 - Separate customer and courier workflows
 - Delivery job creation, status updates, and tracking
