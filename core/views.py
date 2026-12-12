@@ -86,9 +86,6 @@ def firebase_messaging_sw(request):
         if hasattr(settings, 'FIREBASE_DATABASE_URL'):
             context['FIREBASE_DATABASE_URL'] = settings.FIREBASE_DATABASE_URL
 
-        # Print debug info to console
-        print(f"Firebase context variables: {[key for key in context.keys()]}")
-
         # Render the template with variables
         content = render_to_string('js/firebase-messaging-sw.js', context)
 
@@ -119,19 +116,7 @@ def firebase_messaging_sw(request):
 def save_device_token(request):
     if request.method == 'POST':
         try:
-            data = json.loads(request.body)
-            token = data.get('token')
-            user = request.user
-
-            # If user is authenticated, associate token with user
-            if user.is_authenticated:
-                # Update user's FCM token (assuming you have a field for this)
-                # user.fcm_token = token
-                # user.save()
-                print(f"Saved FCM token for user {user.username}: {token}")
-            else:
-                # Handle anonymous user tokens if needed
-                print(f"Received FCM token for anonymous user: {token}")
+            json.loads(request.body)
 
             return JsonResponse({'status': 'success'})
         except json.JSONDecodeError:

@@ -316,7 +316,6 @@
                     showStatus("Phone number verified successfully!", "success");
 
                     user.getIdToken().then(function (idToken) {
-                        console.log("ID Token:", idToken);
                         setTimeout(() => onVerify(idToken), 1000);
                     });
                 })

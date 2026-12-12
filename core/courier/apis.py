@@ -1,4 +1,5 @@
 import json
+import logging
 import firebase_admin
 from firebase_admin import messaging, db
 from django.conf import settings
@@ -12,6 +13,8 @@ from core.models import Job, CourierLocation
 
 from core.models import *
 from core.firebase_config import initialize_firebase
+
+logger = logging.getLogger(__name__)
 
 try:
     app = firebase_admin.get_app()
@@ -77,9 +80,9 @@ def current_job_update_api(request, job_id):
                         token=job.customer.fcm_token
                     )
                     messaging.send(message)
-            except Exception as e:
+            except Exception:
                 # Log but don't fail if notification fails
-                print(f"Failed to send real-time notification: {e}")
+                logger.warning("Failed to send pickup notification.", exc_info=True)
 
             return JsonResponse({'success': True})
 
@@ -119,17 +122,16 @@ def current_job_update_api(request, job_id):
                         token=job.customer.fcm_token
                     )
                     messaging.send(message)
-            except Exception as e:
+            except Exception:
                 # Log but don't fail if notification fails
-                print(f"Failed to send real-time delivery notification: {e}")
+                logger.warning("Failed to send delivery notification.", exc_info=True)
 
             return JsonResponse({'success': True})
         else:
             return JsonResponse({'success': False, 'error': 'No photo found in request'}, status=400)
 
     except Exception as e:
-        # Log error for debugging
-        print(f"Error processing job photo upload: {str(e)}")
+        logger.exception("Failed to process job photo upload.")
         # Return error response
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
@@ -216,7 +218,7 @@ def get_courier_location(request, job_id):
             'message': 'Job not found'
         }, status=404)
     except Exception as e:
-        print(f"Location API error: {str(e)}")
+        logger.exception("Failed to retrieve courier location.")
         return JsonResponse({
             'status': 'error',
             'message': str(e),

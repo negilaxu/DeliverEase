@@ -47,7 +47,6 @@ app_name = 'customer'
 app_name = 'courier'
 
 logger = logging.getLogger(__name__)
-logger.debug('This is a debug message')
 
 def serve_firebase_messaging_sw(request):
     # Try first in STATIC_ROOT
@@ -66,9 +65,7 @@ def serve_firebase_messaging_sw(request):
             file_content = f.read()
         return HttpResponse(file_content, content_type='application/javascript')
     except FileNotFoundError:
-        # For debugging, return a more helpful error
-        error_msg = f"Service worker file not found at {file_path}"
-        print(error_msg)  # Print to console for debugging
+        logger.error("Firebase service worker file not found: %s", file_path)
         return HttpResponse(
             "// Error: Firebase Messaging Service Worker file not found\n"
             "// Please check server logs",

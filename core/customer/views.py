@@ -23,6 +23,8 @@ from core.customer import forms
 from core.models import *
 from core.firebase_config import initialize_firebase
 
+logger = logging.getLogger(__name__)
+
 try:
     app = firebase_admin.get_app()
 except ValueError:
@@ -143,8 +145,8 @@ def profile_page(request):
                 messages.success(request, 'Phone number verified and updated successfully')
                 return redirect(reverse('customer:profile'))
 
-            except Exception as e:
-                print(f"Phone verification error: {str(e)}")  # For debugging
+            except Exception:
+                logger.warning("Phone verification failed.", exc_info=True)
                 messages.error(request, 'Failed to verify phone number')
                 return redirect(reverse('customer:profile'))
 
@@ -349,11 +351,9 @@ def create_job_page(request):
                             pickup_encoded, delivery_encoded, settings.GOOGLE_MAP_API_KEY
                         )
 
-                        print(f"Making API request to: {api_url}")
                         r = requests.get(api_url)
                         r.raise_for_status()
                         result = r.json()
-                        print(f"API response: {result}")
 
                         if (result['status'] == 'OK' and
                             result.get('rows') and
@@ -366,14 +366,11 @@ def create_job_page(request):
                             creating_job.distance = round(distance / 1000, 2)  # Convert to km
                             creating_job.duration = round(duration / 60)  # Convert to minutes
                         else:
-                            print(f"API returned invalid response: {result}")
                             # Try fallback method with coordinates
                             raise ValueError(f"Invalid response from Google Maps API: {result['status']}")
 
                     # Fallback to coordinate calculation if addresses failed or aren't available
                     if creating_job.distance == 0 and creating_job.pickup_lat and creating_job.pickup_lng and creating_job.delivery_lat and creating_job.delivery_lng:
-                        print("Using coordinate-based distance calculation")
-
                         # Use Haversine formula to calculate distance
                         from math import radians, cos, sin, asin, sqrt
 
@@ -391,8 +388,8 @@ def create_job_page(request):
                                 c = 2 * asin(sqrt(a))
                                 r = 6371  # Radius of earth in kilometers
                                 return c * r
-                            except Exception as e:
-                                print(f"Haversine calculation error: {e}")
+                            except Exception:
+                                logger.warning("Coordinate distance calculation failed.", exc_info=True)
                                 return 0
 
                         distance_km = haversine(
@@ -405,20 +402,15 @@ def create_job_page(request):
 
                         creating_job.distance = round(distance_km, 2)
                         creating_job.duration = round(duration_minutes)
-                        print(f"Calculated distance: {creating_job.distance}km, duration: {creating_job.duration}mins")
 
                     # Use the sophisticated pricing model you already have
                     if creating_job.distance > 0:
                         creating_job.price = calculate_delivery_price(creating_job.distance)
-                        print(f"Calculated price: ${creating_job.price}")
                     else:
                         creating_job.price = 10  # Minimum price
-                        print("Using minimum price of $10")
 
-                except Exception as e:
-                    import traceback
-                    print(f"Error calculating distance: {e}")
-                    print(traceback.format_exc())
+                except Exception:
+                    logger.exception("Could not calculate delivery distance.")
                     messages.error(request, 'Could not calculate distance. Please check the addresses and try again.')
 
                     # Ensure we have fallback values
@@ -473,15 +465,13 @@ def create_job_page(request):
 
                     # Send the notification
                     response = messaging.send_multicast(message)
-                    print(f'Notification sent: {response.success_count} successful, {response.failure_count} failed')
-
-                    # Log any failures for debugging
                     if response.failure_count > 0:
-                        for idx, resp in enumerate(response.responses):
-                            if not resp.success:
-                                print(f'Failed to send to token {idx}: {resp.exception}')
-            except Exception as e:
-                print(f"Notification failed: {str(e)}")
+                        logger.warning(
+                            "Failed to send %s courier notifications.",
+                            response.failure_count,
+                        )
+            except Exception:
+                logger.exception("Failed to notify couriers about the new job.")
                 # Don't let notification failures stop the job creation process
 
             messages.success(request, 'Job created successfully! Couriers have been notified.')
@@ -634,8 +624,8 @@ def report_not_received(request, job_id):
                     token=job.courier.fcm_token
                 )
                 messaging.send(message)
-        except Exception as e:
-            print(f"Failed to send notification to courier: {e}")
+        except Exception:
+            logger.exception("Failed to notify the courier about the delivery issue.")
 
         messages.warning(request, "You've reported this package as not received. The courier has been notified.")
         return redirect(reverse('customer:job', args=[job_id]))

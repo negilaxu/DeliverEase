@@ -4,8 +4,8 @@ from core.models import Job
 def firebase_config(request):
     """Add Firebase configuration to the context of all templates."""
     return {
-        'firebase_api_key': getattr(settings, 'FIREBASE_API_KEY', 'AIzaSyDqssArXoJr5tt18fLVa27HVvJfzUekvTU'),
-        'firebase_project_id': getattr(settings, 'FIREBASE_PROJECT_ID', 'deliverease-4c8c4'),
+        'firebase_api_key': getattr(settings, 'FIREBASE_API_KEY'),
+        'firebase_project_id': getattr(settings, 'FIREBASE_PROJECT_ID'),
         'VAPID_KEY': getattr(settings, 'VAPID_KEY', ''),
     }
 

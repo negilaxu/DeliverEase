@@ -34,7 +34,6 @@ class PayPalClient:
             )
             response.raise_for_status()
             access_token = response.json().get("access_token")
-            logger.debug(f"Access Token: {access_token}")
             return access_token
         except requests.exceptions.RequestException as e:
             logger.error(f"Failed to get access token: {e}")
@@ -70,8 +69,6 @@ class PayPalClient:
 
         try:
             response = requests.post(url, headers=headers, json=body)
-            logger.debug(f"PayPal Payout Request: {body}")
-            logger.debug(f"PayPal Payout Response: {response.status_code} - {response.text}")
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:

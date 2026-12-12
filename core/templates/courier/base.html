@@ -83,7 +83,6 @@
                     messaging.getToken({ vapidKey: '{{ VAPID_KEY }}' })
                         .then((token) => {
                             if (token) {
-                                console.log('FCM token:', token);
                                 updateTokenOnServer(token);
                             } else {
                                 console.log('No token available');
@@ -143,9 +142,6 @@
             function updateTokenOnServer(token) {
                 fetch('/courier/api/fcm-token/update/?fcm_token=' + encodeURIComponent(token))
                     .then(response => response.json())
-                    .then(data => {
-                        console.log('Token updated on server:', data);
-                    })
                     .catch(error => {
                         console.error('Error updating token:', error);
                     });
@@ -468,7 +464,6 @@
                         body: JSON.stringify({ fcm_token: token })
                     })
                         .then(response => response.json())
-                        .then(data => console.log('Token updated on server:', data))
                         .catch(error => console.error('Error updating token:', error));
                 }
             });

@@ -82,7 +82,6 @@
                 })
                 .then((currentToken) => {
                     if (currentToken) {
-                        console.log('FCM token available:', currentToken);
                         sendTokenToServer(currentToken);
                     } else {
                         console.log('No FCM token available');
@@ -112,9 +111,6 @@
                 throw new Error('Network response was not ok');
             }
             return response.json();
-        })
-        .then(data => {
-            console.log('FCM token registered with server:', data);
         })
         .catch(error => {
             console.error('Error registering FCM token with server:', error);
